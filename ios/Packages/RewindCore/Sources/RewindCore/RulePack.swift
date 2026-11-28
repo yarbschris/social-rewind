@@ -43,7 +43,7 @@ public struct RulePack: Codable, Sendable, Equatable {
         public var home: String
         public var allowRoutes: [String]
         public var rules: RuleSet?
-        /// Never a saved setting: the browser offers it as a button for the current visit.
+        /// Never a saved setting: the browser offers it as a button.
         public var transient: Bool?
         public var offerWhen: OfferWhen?
 

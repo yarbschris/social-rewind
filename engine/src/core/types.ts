@@ -195,7 +195,7 @@ export interface ModeDef {
   /** Regex list on pathname; anything else redirects to home. Home itself is always allowed. */
   allowRoutes: string[];
   rules?: RuleSet;
-  /** Engine 5: never a saved setting; native offers it as a button for one visit. Native-only. */
+  /** Engine 5: never a saved setting; native offers it as a button. Native-only. */
   transient?: boolean;
   /** Engine 5, native-only: offer a transient mode only while these features are on/off. */
   offerWhen?: { on?: string[]; off?: string[] };

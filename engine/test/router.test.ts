@@ -17,8 +17,8 @@ const withComments = compile(config({ settings: settings({ features: { hideComme
 const dms = compile(config({ settings: settings({ mode: "dmsOnly" }) }));
 const saved = compile(config({ settings: settings({ mode: "savedOnly" }), username: "alice" }));
 const savedUnknown = compile(config({ settings: settings({ mode: "savedOnly" }) }));
-const noFollowing = compile(config({ settings: settings({ features: { hideSuggested: false } }) }));
-/** Where "/" goes while Block suggested posts is on (the default). */
+const noFollowing = compile(config({ settings: settings({ features: { followingFeed: false } }) }));
+/** Where "/" goes while Open Following feed is on (the default). */
 const FOLLOWING = "/?variant=following";
 
 describe("evaluateRoute (instagram)", () => {
@@ -88,7 +88,7 @@ describe("evaluateRoute (instagram)", () => {
   });
 });
 
-describe("Following feed (Block suggested posts)", () => {
+describe("Following feed (Open Following feed)", () => {
   it("sends the main feed to the Following feed, also on in-app navigation", () => {
     expect(evaluateRoute("/", normal)).toMatchObject({ action: "redirect", to: FOLLOWING, navigateInApp: true });
     expect(evaluateRoute("/", normal, "?variant=home")).toMatchObject({ action: "redirect", to: FOLLOWING });
@@ -102,20 +102,23 @@ describe("Following feed (Block suggested posts)", () => {
 
   it("is off with the filter, and modes still win", () => {
     expect(evaluateRoute("/", noFollowing).action).toBe("allow");
+    // Its own toggle, not part of Block suggested posts (ADR 0008).
+    const noSuggested = compile(config({ settings: settings({ features: { hideSuggested: false } }) }));
+    expect(evaluateRoute("/", noSuggested)).toMatchObject({ action: "redirect", to: FOLLOWING });
     expect(evaluateRoute("/", dms)).toMatchObject({ action: "redirect", to: "/direct/inbox/", byMode: true });
   });
 
   it("drops a rule whose search pattern doesn't compile", () => {
     const errors: string[] = [];
     const pack = loadPack("instagram");
-    pack.features.hideSuggested!.rules.routes![0]!.search = "(";
+    pack.features.followingFeed!.rules.routes![0]!.search = "(";
     const r = compile(config({}, pack), (m) => errors.push(m));
     expect(evaluateRoute("/", r).action).toBe("allow");
     expect(errors.some((e) => e.includes("invalid regex"))).toBe(true);
   });
 
   it("stops following a redirect chain that loops", () => {
-    const r = compile(config({ settings: settings({ features: { hideSuggested: false } }) }));
+    const r = compile(config({ settings: settings({ features: { followingFeed: false } }) }));
     r.routes.unshift(
       { id: "a", pattern: /^\/a\/$/, action: "redirect", to: "/b/" },
       { id: "b", pattern: /^\/b\/$/, action: "redirect", to: "/a/" },

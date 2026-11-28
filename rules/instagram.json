@@ -2,7 +2,7 @@
   "$schema": "./schema/rule-pack.schema.json",
   "schemaVersion": 1,
   "platform": "instagram",
-  "revision": 24,
+  "revision": 25,
   "minEngineVersion": 4,
   "startPath": "/",
   "alwaysAllowRoutes": [
@@ -216,6 +216,23 @@
         ]
       }
     },
+    "followingFeed": {
+      "title": "Open Following feed",
+      "description": "Home shows only accounts you follow, newest first, but without stories. Turn this off for the main feed and its stories.",
+      "group": "content",
+      "default": true,
+      "rules": {
+        "routes": [
+          {
+            "pattern": "^/$",
+            "search": "^(?!.*[?&]variant=(?:following|favorites)(?:&|$))",
+            "action": "redirect",
+            "to": "/?variant=following",
+            "navigateInApp": true
+          }
+        ]
+      }
+    },
     "blockAds": {
       "title": "Block ads",
       "group": "ads",
@@ -266,19 +283,10 @@
     },
     "hideSuggested": {
       "title": "Block suggested posts",
-      "description": "Opens your Following feed (only accounts you follow, newest first) and hides posts and accounts from people you don't follow.",
+      "description": "Hides posts and accounts from people you don't follow.",
       "group": "ads",
       "default": true,
       "rules": {
-        "routes": [
-          {
-            "pattern": "^/$",
-            "search": "^(?!.*[?&]variant=(?:following|favorites)(?:&|$))",
-            "action": "redirect",
-            "to": "/?variant=following",
-            "navigateInApp": true
-          }
-        ],
         "dom": [
           {
             "type": "hideIfText",

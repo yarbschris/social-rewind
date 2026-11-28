@@ -105,6 +105,34 @@ struct PlatformBrowserView: View {
         }
     }
 
+    /// Enters or leaves a transient mode such as Instagram's Stories view (the main feed's stories
+    /// row, which the Following feed doesn't have). It never loosens filters: posts stay hidden.
+    @ViewBuilder private var transientModeButton: some View {
+        let modes = model.rulePack(for: platform)?.pack.modes
+        if let active = model.transientMode(for: platform) {
+            Button("Feed") { switchTransientMode(to: nil) }
+                .font(.subheadline)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityLabel("Leave \(modes?[active]?.title ?? "this view")")
+        } else if let id = model.offeredTransientModes(for: platform).first, let title = modes?[id]?.title {
+            Button(title) { switchTransientMode(to: id) }
+                .font(.subheadline)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+    }
+
+    /// Loads the new mode's start page (a reload would keep the current page, e.g. the Following
+    /// feed, which has no stories row).
+    private func switchTransientMode(to id: String?) {
+        model.setTransientMode(id, for: platform)
+        browser.routeGuard = model.routeGuard(for: platform)
+        guard let scripts = model.injectedScripts(for: platform), let guardrail = browser.routeGuard else { return }
+        browser.apply(scripts, liveUpdate: nil, reload: true,
+                      load: platform.startURL(startPath: guardrail.startPath))
+    }
+
     private var topBar: some View {
         HStack(spacing: 12) {
             Button { dismiss() } label: {
@@ -124,6 +152,8 @@ struct PlatformBrowserView: View {
             }
 
             Spacer()
+
+            transientModeButton
 
             if model.settings(for: platform).postCounter {
                 Text("\(browser.sessionPosts) \(browser.sessionPosts == 1 ? "post" : "posts")")

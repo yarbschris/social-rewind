@@ -2,8 +2,8 @@
   "$schema": "./schema/rule-pack.schema.json",
   "schemaVersion": 1,
   "platform": "instagram",
-  "revision": 24,
-  "minEngineVersion": 4,
+  "revision": 25,
+  "minEngineVersion": 5,
   "startPath": "/",
   "alwaysAllowRoutes": [
     "^/accounts/",
@@ -398,6 +398,43 @@
             "match": "svg[aria-label=\"Back\" i]",
             "closest": "a, [role=\"button\"], button",
             "when": "html[data-sr-path^=\"/direct/inbox\"]"
+          }
+        ]
+      }
+    },
+    "storiesOnly": {
+      "title": "Stories",
+      "description": "The main feed's stories row without its posts. The Following feed has no stories.",
+      "transient": true,
+      "offerWhen": {
+        "on": [
+          "hideSuggested"
+        ],
+        "off": [
+          "hideStories"
+        ]
+      },
+      "home": "/",
+      "allowRoutes": [
+        "^/stories/"
+      ],
+      "rules": {
+        "css": [
+          "html[data-sr-path=\"/\"] main article",
+          "a[href=\"/explore/\"]",
+          "a[href=\"/reels/\"]",
+          "a[href=\"/create/select/\"]",
+          "a[href=\"/direct/inbox/\"]",
+          "a[href*=\"threads.net\"]",
+          "a[href*=\"threads.com\"]"
+        ],
+        "dom": [
+          {
+            "type": "hideBranch",
+            "when": "html[data-sr-path=\"/\"]",
+            "match": "article",
+            "within": "main",
+            "keep": "div:has(> div[role=\"button\"][aria-label^=\"Story by\"]:nth-child(2))"
           }
         ]
       }

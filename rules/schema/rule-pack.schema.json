@@ -140,6 +140,31 @@
         },
         "rules": {
           "$ref": "#/$defs/ruleSet"
+        },
+        "transient": {
+          "description": "Never a saved setting: the browser offers it as a button for the current visit (engine 5).",
+          "type": "boolean"
+        },
+        "offerWhen": {
+          "description": "For a transient mode: offered only in normal mode while every `on` feature is enabled and every `off` feature is disabled.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9]*$"
+              }
+            },
+            "off": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9]*$"
+              }
+            }
+          }
         }
       }
     },

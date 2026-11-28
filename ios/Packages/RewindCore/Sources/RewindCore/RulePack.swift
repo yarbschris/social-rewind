@@ -2,7 +2,7 @@ import Foundation
 
 public enum EngineInfo {
     /// Mirror of `ENGINE_VERSION` in `engine/src/core/types.ts`. Keep in sync.
-    public static let version = 4
+    public static let version = 5
 }
 
 /// Mirror of `RulePack` in `engine/src/core/types.ts`.
@@ -43,6 +43,17 @@ public struct RulePack: Codable, Sendable, Equatable {
         public var home: String
         public var allowRoutes: [String]
         public var rules: RuleSet?
+        /// Never a saved setting: the browser offers it as a button for the current visit.
+        public var transient: Bool?
+        public var offerWhen: OfferWhen?
+
+        public var isTransient: Bool { transient ?? false }
+    }
+
+    /// When a transient mode is offered: every `on` feature enabled, every `off` feature disabled.
+    public struct OfferWhen: Codable, Sendable, Equatable {
+        public var on: [String]?
+        public var off: [String]?
     }
 
     public struct RuleSet: Codable, Sendable, Equatable {
@@ -80,6 +91,23 @@ public struct LoadedRulePack: Sendable, Equatable {
         self.featureOrder = Self.ordered(declared, keys: Array(pack.features.keys))
         let declaredModes = JSONKeyOrder.keys(atPath: ["modes"], in: data) ?? []
         self.modeOrder = Self.ordered(declaredModes, keys: Array((pack.modes ?? [:]).keys))
+    }
+
+    /// Modes the user can pick in settings, in declaration order. Transient modes aren't among them.
+    public var listedModes: [String] {
+        modeOrder.filter { pack.modes?[$0]?.isTransient == false }
+    }
+
+    /// Transient modes the browser offers for these settings: only from normal mode, and only
+    /// while their `offerWhen` holds.
+    public func offeredTransientModes(for settings: PlatformSettings) -> [String] {
+        guard settings.effectiveMode(for: pack) == PlatformSettings.normalMode else { return [] }
+        let enabled = settings.effectiveFeatures(for: pack)
+        return modeOrder.filter { id in
+            guard let def = pack.modes?[id], def.isTransient else { return false }
+            let on = def.offerWhen?.on ?? [], off = def.offerWhen?.off ?? []
+            return on.allSatisfy { enabled[$0] == true } && off.allSatisfy { enabled[$0] != true }
+        }
     }
 
     /// Features in declaration order for one group.

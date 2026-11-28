@@ -6,7 +6,7 @@
  */
 
 /** Bump when the engine gains a capability that rule packs may depend on. */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 
 export type FeatureId = string;
 export type ModeId = string; // "normal" | keys of RulePack.modes
@@ -195,6 +195,10 @@ export interface ModeDef {
   /** Regex list on pathname; anything else redirects to home. Home itself is always allowed. */
   allowRoutes: string[];
   rules?: RuleSet;
+  /** Engine 5: never a saved setting; native offers it as a button for one visit. Native-only. */
+  transient?: boolean;
+  /** Engine 5, native-only: offer a transient mode only while these features are on/off. */
+  offerWhen?: { on?: string[]; off?: string[] };
 }
 
 export interface CounterDef {

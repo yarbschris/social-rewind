@@ -24,6 +24,10 @@ final class AppModel {
     private(set) var usernames: [Platform: String] = [:]
     private(set) var ruleRefreshStatus: String?
 
+    /// A transient mode (the pack's `transient` modes, e.g. Instagram's Stories view) each browser
+    /// is showing. Never saved: it lasts until the user leaves it or the saved settings change.
+    private var transientModes: [Platform: String] = [:]
+
     /// The platform shown full screen in a filtered browser.
     var openPlatform: Platform?
     /// Each platform's web view, kept between opens.
@@ -95,6 +99,31 @@ final class AppModel {
         return PlatformSettings()
     }
 
+    /// Transient modes the browser may offer right now.
+    func offeredTransientModes(for platform: Platform) -> [String] {
+        rulePacks[platform]?.offeredTransientModes(for: settings(for: platform)) ?? []
+    }
+
+    /// The transient mode the browser is showing, if it's still offered.
+    func transientMode(for platform: Platform) -> String? {
+        guard let id = transientModes[platform], offeredTransientModes(for: platform).contains(id) else { return nil }
+        return id
+    }
+
+    /// Enters (or, with nil, leaves) a transient mode. Never saved, and never looser than the saved
+    /// settings: a transient mode is a mode, so every enabled feature still applies on top of it.
+    func setTransientMode(_ id: String?, for platform: Platform) {
+        if let id, !offeredTransientModes(for: platform).contains(id) { return }
+        transientModes[platform] = id
+    }
+
+    /// What the browser runs with: the saved settings, with a transient mode swapped in.
+    private func browserSettings(for platform: Platform) -> PlatformSettings {
+        var s = settings(for: platform)
+        if let id = transientMode(for: platform) { s.mode = id }
+        return s
+    }
+
     /// Applies the change, or holds it for the PIN if it loosens a restriction.
     func updateSettings(for platform: Platform, _ mutate: (inout PlatformSettings) -> Void) {
         let old = settings(for: platform)
@@ -106,6 +135,7 @@ final class AppModel {
                 undo: { $0.settings[platform] = old }) { model in
             model.settings[platform] = new
             model.store.setSettings(new, for: platform)
+            model.transientModes[platform] = nil
         }
     }
 
@@ -227,7 +257,7 @@ final class AppModel {
         let (debug, experimental) = (false, false)
         #endif
         let config = EngineConfig(platform: platform,
-                                  settings: settings(for: platform),
+                                  settings: browserSettings(for: platform),
                                   rules: pack,
                                   username: usernames[platform],
                                   debug: debug,
@@ -243,12 +273,12 @@ final class AppModel {
 
     func routeGuard(for platform: Platform) -> RouteGuard? {
         guard let pack = rulePacks[platform]?.pack else { return nil }
-        return RouteGuard(pack: pack, settings: settings(for: platform), username: usernames[platform])
+        return RouteGuard(pack: pack, settings: browserSettings(for: platform), username: usernames[platform])
     }
 
     func liveUpdateScript(for platform: Platform) -> String? {
         guard let pack = rulePacks[platform]?.pack else { return nil }
-        return try? EngineConfigBuilder.updateScript(settings: settings(for: platform), rules: pack)
+        return try? EngineConfigBuilder.updateScript(settings: browserSettings(for: platform), rules: pack)
     }
 
     func handle(_ untrusted: BridgeEvent, from platform: Platform) {

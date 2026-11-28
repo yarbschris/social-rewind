@@ -50,6 +50,15 @@ private func pack(revision: Int = 1, minEngine: Int = 1, platform: String = "ins
         #expect(Set(ig.featureOrder) == Set(ig.pack.features.keys))
     }
 
+    @Test func transientModesAreOfferedInTheBrowserNotListedInSettings() throws {
+        let ig = try LoadedRulePack(data: try instagramPackData())
+        #expect(ig.listedModes == ["dmsOnly", "savedOnly"])
+        #expect(ig.offeredTransientModes(for: PlatformSettings()) == ["storiesOnly"])
+        #expect(ig.offeredTransientModes(for: PlatformSettings(features: ["hideStories": true])).isEmpty)
+        #expect(ig.offeredTransientModes(for: PlatformSettings(features: ["hideSuggested": false])).isEmpty)
+        #expect(ig.offeredTransientModes(for: PlatformSettings(mode: "dmsOnly")).isEmpty)
+    }
+
     @Test func keyOrderHandlesEscapesAndNesting() {
         let json = Data(#"{"a":{"x\"y":[1,{"q":2}],"b":"}","c":null},"features":{"k2":1,"k1":{"k0":true}}}"#.utf8)
         #expect(JSONKeyOrder.keys(atPath: ["features"], in: json) == ["k2", "k1"])
@@ -350,6 +359,14 @@ private func pack(revision: Int = 1, minEngine: Int = 1, platform: String = "ins
         #expect(guarded("savedOnly").startPath == "/") // username unknown: the pack's start path
         #expect(Platform.instagram.startURL(startPath: guarded().startPath).absoluteString
                 == "https://www.instagram.com/?variant=following")
+    }
+
+    @Test func storiesViewOpensTheMainFeedAndKeepsToStories() {
+        let g = guarded("storiesOnly")
+        #expect(g.startPath == "/")
+        #expect(g.evaluate(path: "/") == .allow)
+        #expect(g.evaluate(path: "/stories/alice/123/") == .allow)
+        #expect(g.evaluate(path: "/alice/") == .navigate("/"))
     }
 
     @Test func blockRulesWithASearchPatternCheckTheQuery() throws {

@@ -63,7 +63,7 @@ If `app.socialrewind` isn't registered to your team, set `SR_BUNDLE_PREFIX` in `
 
 ## How a session works
 
-1. The user opens Instagram and sees the shield. Tapping **Open in Social Rewind** makes the ShieldAction extension record a `ShieldHandoff` and ask the system to open Social Rewind (`openParentalControlsApp`, where iOS supports it), which then opens Instagram. It also posts a notification that opens `socialrewind://open/instagram`, which is the only route on older iOS. The app removes that notification when the handoff arrives ([ADR 0009](../docs/decisions/0009-shield-opens-the-app.md)). A Home Screen shortcut, Siri or Spotlight runs `OpenPlatformIntent` instead, which opens the same link ([ADR 0007](../docs/decisions/0007-home-screen-shortcuts-via-app-intents.md)).
+1. The user opens Instagram and sees the shield. Tapping **Open in Social Rewind** makes the ShieldAction extension record a `ShieldHandoff` and ask the system to open Social Rewind (`openParentalControlsApp`, where iOS supports it), which then opens Instagram. On iOS versions without that response, it posts a notification that opens `socialrewind://open/instagram` instead ([ADR 0009](../docs/decisions/0009-shield-opens-the-app.md)). A Home Screen shortcut, Siri or Spotlight runs `OpenPlatformIntent` instead, which opens the same link ([ADR 0007](../docs/decisions/0007-home-screen-shortcuts-via-app-intents.md)).
 2. `PlatformBrowserView` creates a `WKWebView` with:
    - a persistent, per-platform `WKWebsiteDataStore(forIdentifier:)`;
    - **two** document-start user scripts, each wrapped as `(function(){"use strict";const __SR_CONFIG__ = {...};<bundle>})();` by `EngineConfigBuilder.wrap`, so there's no global for the page to read:

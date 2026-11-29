@@ -97,8 +97,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // The shield's backup "open" notification is pointless once Social Rewind is on screen.
-        let isOpenNotice = notification.request.content.categoryIdentifier == NotificationKeys.openCategory
-        completionHandler(isOpenNotice ? [] : [.banner])
+        completionHandler([.banner])
     }
 }

@@ -303,14 +303,12 @@ final class AppModel {
 
     // MARK: Deep links
 
-    /// The shield opened the app directly (`ShieldHandoff`): open the platform it was for, and
-    /// remove the backup notification it also posted. Read once; a stale handoff is dropped.
+    /// The shield opened the app directly (`ShieldHandoff`): open the platform it was for.
+    /// Read once; a stale handoff is dropped.
     func consumeShieldHandoff() {
         guard let handoff = store.shieldHandoff else { return }
         store.shieldHandoff = nil
         guard handoff.isFresh() else { return }
-        UNUserNotificationCenter.current().removeDeliveredNotifications(
-            withIdentifiers: [NotificationKeys.openIdentifier(for: handoff.platform)])
         if let platform = handoff.platform { handle(url: DeepLink.open(platform).url) }
     }
 

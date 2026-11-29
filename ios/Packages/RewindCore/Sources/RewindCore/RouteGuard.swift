@@ -53,11 +53,14 @@ public struct RouteGuard: Sendable {
         return pack.startPath
     }
 
-    /// Whether this URL ends the active transient mode (its `leaveOn`). `query` as in `evaluate`.
+    /// Whether this URL ends the active transient mode: a page outside the mode (a transient mode
+    /// doesn't lock; e.g. a profile opened from a story), or one of its `leaveOn` pages.
+    /// `query` as in `evaluate`.
     public func leavesTransientMode(path rawPath: String, query: String? = nil) -> Bool {
         guard let def = pack.modes?[settings.effectiveMode(for: pack)], def.isTransient else { return false }
         let path = rawPath.isEmpty ? "/" : rawPath
         let search = query.map { "?" + $0 } ?? ""
+        if !Self.samePath(path, modeHome ?? pack.startPath) && !matchesAny(def.allowRoutes, path) { return true }
         return (def.leaveOn ?? []).contains { rule in
             Self.matches(rule.pattern, path) && (rule.search.map { Self.matches($0, search) } ?? true)
         }
@@ -71,7 +74,8 @@ public struct RouteGuard: Sendable {
         if matchesAny(pack.alwaysAllowRoutes ?? [], path) { return .allow }
 
         let mode = settings.effectiveMode(for: pack)
-        if let def = pack.modes?[mode] {
+        // A transient mode doesn't lock (see `leavesTransientMode`).
+        if let def = pack.modes?[mode], !def.isTransient {
             if let home = modeHome {
                 if Self.samePath(path, home) { return .allow }
                 if !matchesAny(def.allowRoutes, path) { return redirect(from: path, to: home) }

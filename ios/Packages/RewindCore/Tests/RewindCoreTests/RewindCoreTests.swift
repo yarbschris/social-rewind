@@ -366,7 +366,10 @@ private func pack(revision: Int = 1, minEngine: Int = 1, platform: String = "ins
         #expect(g.startPath == "/")
         #expect(g.evaluate(path: "/") == .allow)
         #expect(g.evaluate(path: "/stories/alice/123/") == .allow)
-        #expect(g.evaluate(path: "/alice/") == .navigate("/"))
+        // Not a lock: a profile opened from a story ends the view instead of bouncing home.
+        #expect(g.evaluate(path: "/alice/") == .allow)
+        #expect(g.leavesTransientMode(path: "/alice/"))
+        #expect(g.leavesTransientMode(path: "/p/abc/"))
     }
 
     @Test func pickingFollowingOrFavoritesEndsTheStoriesView() {

@@ -63,7 +63,7 @@ If `app.socialrewind` isn't registered to your team, set `SR_BUNDLE_PREFIX` in `
 
 ## How a session works
 
-1. The user opens Instagram and sees the shield. Tapping **Open in Social Rewind** makes the ShieldAction extension post a notification. Tapping that opens `socialrewind://open/instagram`. A Home Screen shortcut, Siri or Spotlight runs `OpenPlatformIntent` instead, which opens the same link ([ADR 0007](../docs/decisions/0007-home-screen-shortcuts-via-app-intents.md)).
+1. The user opens Instagram and sees the shield. Tapping **Open in Social Rewind** makes the ShieldAction extension record a `ShieldHandoff` and ask the system to open Social Rewind (`openParentalControlsApp`, where iOS supports it), which then opens Instagram. On iOS versions without that response, it posts a notification that opens `socialrewind://open/instagram` instead ([ADR 0009](../docs/decisions/0009-shield-opens-the-app.md)). A Home Screen shortcut, Siri or Spotlight runs `OpenPlatformIntent` instead, which opens the same link ([ADR 0007](../docs/decisions/0007-home-screen-shortcuts-via-app-intents.md)).
 2. `PlatformBrowserView` creates a `WKWebView` with:
    - a persistent, per-platform `WKWebsiteDataStore(forIdentifier:)`;
    - **two** document-start user scripts, each wrapped as `(function(){"use strict";const __SR_CONFIG__ = {...};<bundle>})();` by `EngineConfigBuilder.wrap`, so there's no global for the page to read:
@@ -86,6 +86,6 @@ If `app.socialrewind` isn't registered to your team, set `SR_BUNDLE_PREFIX` in `
 | Syntax of all app and extension files | ✅ `swiftc -parse` |
 | Type-check of all 15 app and Shared files (Swift 6 mode) | ✅ against the **Mac Catalyst** SDK (UIKit, SwiftUI, WebKit), with stand-in `FamilyControls`/`ManagedSettings` modules. Real Screen Time signatures weren't checked, and Catalyst availability is close to iOS but not identical. A negative control confirmed the check catches errors. |
 | The three extensions | ⚠️ parse only: ManagedSettingsUI and DeviceActivity aren't in the Catalyst SDK |
-| Shield → notification → deep-link handoff | ❓ roadmap spike 0.4 |
+| Shield → app handoff (direct open, or notification → deep link) | ❓ roadmap spike 0.4 |
 | `UNUserNotificationCenterDelegate` in `AppDelegate` | ❓ completion-handler versions since the first device build crashed on a notification tap with the async ones (cause unconfirmed) |
 | Whether shielding the web domain also blocks our WKWebView | ❓ spike 0.5, so web domains aren't shielded yet |

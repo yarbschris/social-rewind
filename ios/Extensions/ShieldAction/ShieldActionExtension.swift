@@ -29,10 +29,11 @@ final class ShieldActionExtension: ShieldActionDelegate {
             // Callback API instead of async/await: Swift 6 rejects sending the
             // non-Sendable completion handler into a Task.
             nonisolated(unsafe) let done = completionHandler
-            let open = Self.openApp
-            if open != nil { SharedStore().shieldHandoff = ShieldHandoff(platform: platform) }
+            // The raw value crosses into the callback: ShieldActionResponse isn't Sendable.
+            let openRaw = Self.openApp?.rawValue
+            if openRaw != nil { SharedStore().shieldHandoff = ShieldHandoff(platform: platform) }
             UNUserNotificationCenter.current().add(Self.openRequest(for: platform)) { _ in
-                done(open ?? .close)
+                done(openRaw.flatMap(ShieldActionResponse.init(rawValue:)) ?? .close)
             }
         case .secondaryButtonPressed:
             completionHandler(.close)

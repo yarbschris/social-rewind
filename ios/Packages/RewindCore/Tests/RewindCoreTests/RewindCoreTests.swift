@@ -541,3 +541,16 @@ private func pack(revision: Int = 1, minEngine: Int = 1, platform: String = "ins
         }
     }
 }
+
+@Suite struct ShieldHandoffTests {
+    @Test func onlyAFreshHandoffCounts() throws {
+        let made = Date(timeIntervalSince1970: 1_000_000)
+        let h = ShieldHandoff(platform: .instagram, createdAt: made)
+        #expect(h.isFresh(at: made))
+        #expect(h.isFresh(at: made.addingTimeInterval(ShieldHandoff.lifetime)))
+        #expect(!h.isFresh(at: made.addingTimeInterval(ShieldHandoff.lifetime + 1)))
+        #expect(!h.isFresh(at: made.addingTimeInterval(-1))) // clock moved back
+        let decoded = try JSONDecoder().decode(ShieldHandoff.self, from: try JSONEncoder().encode(h))
+        #expect(decoded == h)
+    }
+}

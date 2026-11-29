@@ -58,7 +58,11 @@ struct RootView: View {
             default: break
             }
         }
-        .task { await model.refreshNotificationPermission() }
+        .task {
+            // A cold launch by the shield: scenePhase starts out active, so onChange doesn't fire.
+            model.consumeShieldHandoff()
+            await model.refreshNotificationPermission()
+        }
     }
 }
 
@@ -93,6 +97,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner])
+        // The shield's backup "open" notification is pointless once Social Rewind is on screen.
+        let isOpenNotice = notification.request.content.categoryIdentifier == NotificationKeys.openCategory
+        completionHandler(isOpenNotice ? [] : [.banner])
     }
 }

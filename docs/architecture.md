@@ -26,7 +26,7 @@
 - During onboarding the user picks each platform's app in `FamilyActivityPicker`. The tokens we get back are opaque (we can't see bundle IDs), so we store `platform → ApplicationToken` based on the step the user was on.
 - `ManagedSettingsStore().shield.applications` holds every token of a platform the user has locked.
 - **ShieldConfiguration** extension: a custom shield screen ("Open with Social Rewind").
-- **ShieldAction** extension: it can't open our app directly. It posts a local notification that deep-links to `socialrewind://open/<platform>`. *(Spike 0.4 verifies this.)*
+- **ShieldAction** extension: where iOS supports it, the primary button answers `openParentalControlsApp`, which opens our app directly. A `ShieldHandoff` in the App Group tells the app which platform. It also posts a local notification that deep-links to `socialrewind://open/<platform>`: the only route on older iOS, and a backup otherwise. See [ADR 0009](decisions/0009-shield-opens-the-app.md). *(Spike 0.4 verifies this.)*
 - **DeviceActivityMonitor**: reserved for sleep mode and time limits.
 - **App Shortcuts** (in the app target, not an extension): `OpenPlatformIntent` opens the same deep link, so users can put a platform on the Home Screen through the Shortcuts app or open it with Siri. Notifications and intents both go through `DeepLinkRouter`. See [ADR 0007](decisions/0007-home-screen-shortcuts-via-app-intents.md).
 

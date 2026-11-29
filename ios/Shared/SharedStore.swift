@@ -29,6 +29,7 @@ final class SharedStore {
         static let stats = "stats"
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
+        static let shieldHandoff = "shieldHandoff"
         static func settings(_ p: Platform) -> String { "settings.\(p.rawValue)" }
         static func selection(_ p: Platform) -> String { "selection.\(p.rawValue)" }
         static func locked(_ p: Platform) -> String { "locked.\(p.rawValue)" }
@@ -104,6 +105,14 @@ final class SharedStore {
     /// Which platform a shielded app token belongs to (used by the ShieldAction extension).
     func platform(for token: ApplicationToken) -> Platform? {
         Platform.allCases.first { selection(for: $0)?.applicationTokens.contains(token) == true }
+    }
+
+    /// Written by the ShieldAction extension right before it asks the system to open the app.
+    var shieldHandoff: ShieldHandoff? {
+        get { load(Key.shieldHandoff) }
+        set {
+            if let newValue { save(newValue, Key.shieldHandoff) } else { defaults.removeObject(forKey: Key.shieldHandoff) }
+        }
     }
 
     // MARK: Coding

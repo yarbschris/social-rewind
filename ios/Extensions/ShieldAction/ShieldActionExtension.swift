@@ -5,11 +5,20 @@ import UserNotifications
 
 /// Handles the buttons on the shield screen.
 ///
-/// Apple doesn't let a shield extension open its containing app. As a workaround, the
-/// primary button posts a local notification that deep-links into Social Rewind.
-/// UNVERIFIED (roadmap spike 0.4): that extension-posted notifications are delivered
-/// reliably, and that this extension lives long enough for `add` to finish.
+/// The primary button opens Social Rewind on that platform. Where iOS supports it, it answers with
+/// `openParentalControlsApp`, which opens this app directly; a `ShieldHandoff` in the App Group
+/// tells the app which platform. It always posts a local notification that deep-links into Social
+/// Rewind too: the only route on iOS versions without that response, and a backup if the system
+/// doesn't open the app. The app removes the notification when the handoff arrives.
+/// UNVERIFIED (roadmap spike 0.4, ADR 0009): which iOS versions accept the response and open the
+/// app for an `.individual` authorization; that extension-posted notifications are delivered
+/// reliably; and that this extension lives long enough for `add` to finish.
 final class ShieldActionExtension: ShieldActionDelegate {
+    /// `ShieldActionResponse.openParentalControlsApp`, documented by Apple but not in the iOS 26.2
+    /// SDK's Swift interface, so it can't be named here. nil on iOS versions that don't know it.
+    /// Swap in the named case once the project builds with an SDK that has it.
+    static var openApp: ShieldActionResponse? { ShieldActionResponse(rawValue: 3) }
+
     override func handle(action: ShieldAction,
                          for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
@@ -20,8 +29,10 @@ final class ShieldActionExtension: ShieldActionDelegate {
             // Callback API instead of async/await: Swift 6 rejects sending the
             // non-Sendable completion handler into a Task.
             nonisolated(unsafe) let done = completionHandler
+            let open = Self.openApp
+            if open != nil { SharedStore().shieldHandoff = ShieldHandoff(platform: platform) }
             UNUserNotificationCenter.current().add(Self.openRequest(for: platform)) { _ in
-                done(.close)
+                done(open ?? .close)
             }
         case .secondaryButtonPressed:
             completionHandler(.close)
@@ -56,7 +67,7 @@ final class ShieldActionExtension: ShieldActionDelegate {
         content.categoryIdentifier = NotificationKeys.openCategory
         content.interruptionLevel = .active // .timeSensitive would need an extra entitlement
 
-        return UNNotificationRequest(identifier: "open-\(platform?.rawValue ?? "app")",
+        return UNNotificationRequest(identifier: NotificationKeys.openIdentifier(for: platform),
                                      content: content,
                                      trigger: nil) // deliver now
     }

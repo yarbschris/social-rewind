@@ -34,6 +34,8 @@ export interface CompiledMode {
   /** Resolved home path, or null when it needs a username we don't know yet. */
   home: string | null;
   allow: RegExp[];
+  /** A transient mode (engine 5) doesn't lock: leaving its pages is allowed, and native ends it. */
+  transient: boolean;
 }
 
 export interface ActiveRules {
@@ -125,6 +127,7 @@ export function compile(config: EngineConfig, onError: (msg: string) => void = (
       id: `mode:${settings.mode}`,
       home,
       allow: modeDef.allowRoutes.map((p) => re(p, onError)).filter((r): r is RegExp => r !== null),
+      transient: modeDef.transient === true,
     };
   }
 

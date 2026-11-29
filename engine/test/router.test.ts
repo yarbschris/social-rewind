@@ -110,8 +110,11 @@ describe("Following feed (Block suggested posts)", () => {
     expect(evaluateRoute("/", stories).action).toBe("allow");
     expect(evaluateRoute("/", stories, "?variant=home").action).toBe("allow");
     expect(evaluateRoute("/stories/alice/123/", stories).action).toBe("allow");
-    expect(evaluateRoute("/alice/", stories)).toMatchObject({ action: "redirect", to: "/", byMode: true });
-    expect(evaluateRoute("/reels/", stories)).toMatchObject({ action: "redirect", to: "/", byMode: true });
+    // Not a lock: a profile opened from a story is allowed (native then ends the view)...
+    expect(evaluateRoute("/alice/", stories).action).toBe("allow");
+    expect(evaluateRoute("/p/ABC/", stories).action).toBe("allow");
+    // ...and the saved settings still apply: Reels go home, which stays the Stories view.
+    expect(evaluateRoute("/reels/", stories)).toMatchObject({ action: "redirect", to: "/", byMode: false });
   });
 
   it("drops a rule whose search pattern doesn't compile", () => {

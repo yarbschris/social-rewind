@@ -46,14 +46,17 @@ export function evaluateRoute(pathname: string, rules: ActiveRules, search = "",
 
   const mode = rules.mode;
   const isModeHome = !!mode && mode.home !== null && normalize(pathname) === normalize(mode.home);
-  if (mode) {
-    const allowedByMode = isModeHome || mode.allow.some((r) => r.test(pathname));
+  // A transient mode (the Stories view) isn't a lock: leaving it is allowed, and native then
+  // ends it and reloads with the saved settings, which still apply here meanwhile.
+  const lock = mode && !mode.transient ? mode : null;
+  if (lock) {
+    const allowedByMode = isModeHome || lock.allow.some((r) => r.test(pathname));
     if (!allowedByMode) {
       // Home not resolvable yet (needs username): let "/" render until identity is known.
-      if (mode.home === null) {
-        return pathname === "/" ? { action: "allow" } : { action: "redirect", to: "/", reason: mode.id, byMode: true };
+      if (lock.home === null) {
+        return pathname === "/" ? { action: "allow" } : { action: "redirect", to: "/", reason: lock.id, byMode: true };
       }
-      return { action: "redirect", to: mode.home, reason: mode.id, byMode: true };
+      return { action: "redirect", to: lock.home, reason: lock.id, byMode: true };
     }
   }
 
@@ -70,8 +73,8 @@ export function evaluateRoute(pathname: string, rules: ActiveRules, search = "",
       if (samePlace(pathname + search, to)) continue; // never redirect to self
       // If a mode is active, the redirect target itself must be reachable; otherwise use mode home.
       const target = splitTarget(to);
-      if (mode && mode.home && evaluateRoute(target.path, { ...rules, routes: [] }, target.search).action !== "allow") {
-        return { action: "redirect", to: mode.home, reason: route.id, byMode: true };
+      if (lock && lock.home && evaluateRoute(target.path, { ...rules, routes: [] }, target.search).action !== "allow") {
+        return { action: "redirect", to: lock.home, reason: route.id, byMode: true };
       }
       let final = to;
       if (depth < MAX_REDIRECT_CHAIN) {

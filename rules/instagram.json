@@ -2,7 +2,7 @@
   "$schema": "./schema/rule-pack.schema.json",
   "schemaVersion": 1,
   "platform": "instagram",
-  "revision": 26,
+  "revision": 27,
   "minEngineVersion": 5,
   "startPath": "/",
   "alwaysAllowRoutes": [
@@ -426,13 +426,7 @@
       ],
       "rules": {
         "css": [
-          "html[data-sr-path=\"/\"] main article",
-          "a[href=\"/explore/\"]",
-          "a[href=\"/reels/\"]",
-          "a[href=\"/create/select/\"]",
-          "a[href=\"/direct/inbox/\"]",
-          "a[href*=\"threads.net\"]",
-          "a[href*=\"threads.com\"]"
+          "html[data-sr-path=\"/\"] main article"
         ],
         "dom": [
           {

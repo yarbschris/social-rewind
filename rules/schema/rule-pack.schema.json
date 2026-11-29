@@ -142,7 +142,7 @@
           "$ref": "#/$defs/ruleSet"
         },
         "transient": {
-          "description": "Never a saved setting: the browser offers it as a button, and it lasts until the user leaves it or a saved setting changes (engine 5).",
+          "description": "Never a saved setting: the browser offers it as a button. Not a lock: going outside it (or to a `leaveOn` page) ends it, as does a saved setting changing (engine 5).",
           "type": "boolean"
         },
         "leaveOn": {

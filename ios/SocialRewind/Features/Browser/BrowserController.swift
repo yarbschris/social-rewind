@@ -41,6 +41,8 @@ final class BrowserController {
     @ObservationIgnored var reminderSettings = ReminderSettings()
     /// Native route backstop; refreshed whenever settings or the username change.
     @ObservationIgnored var routeGuard: RouteGuard?
+    /// The page went somewhere that ends the transient mode (see `RouteGuard.leavesTransientMode`).
+    @ObservationIgnored var onLeaveTransientMode: ((URL) -> Void)?
 
     @ObservationIgnored private var seenKeys = Set<String>()
     @ObservationIgnored private var readyTimeoutTask: Task<Void, Never>?
@@ -141,6 +143,9 @@ final class BrowserController {
             target = routeGuard.fallback
         } else if url.host?.lowercased() != platform.origin.host?.lowercased() {
             return // allowed auth/CDN host: platform routes don't apply
+        } else if routeGuard.leavesTransientMode(path: url.path, query: url.query) {
+            onLeaveTransientMode?(url)
+            return
         } else if case .navigate(let path) = routeGuard.evaluate(path: url.path, query: url.query) {
             target = path
         } else {

@@ -46,8 +46,16 @@ public struct RulePack: Codable, Sendable, Equatable {
         /// Never a saved setting: the browser offers it as a button.
         public var transient: Bool?
         public var offerWhen: OfferWhen?
+        /// Pages that end a transient mode, e.g. the Following feed picked from Instagram's own menu.
+        public var leaveOn: [LeaveRule]?
 
         public var isTransient: Bool { transient ?? false }
+    }
+
+    public struct LeaveRule: Codable, Sendable, Equatable {
+        public var pattern: String
+        /// Regex tested against the query ("" or "?…").
+        public var search: String?
     }
 
     /// When a transient mode is offered: every `on` feature enabled, every `off` feature disabled.

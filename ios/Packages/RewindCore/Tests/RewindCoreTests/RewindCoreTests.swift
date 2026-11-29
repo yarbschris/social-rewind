@@ -369,6 +369,18 @@ private func pack(revision: Int = 1, minEngine: Int = 1, platform: String = "ins
         #expect(g.evaluate(path: "/alice/") == .navigate("/"))
     }
 
+    @Test func pickingFollowingOrFavoritesEndsTheStoriesView() {
+        let g = guarded("storiesOnly")
+        #expect(g.leavesTransientMode(path: "/", query: "variant=following"))
+        #expect(g.leavesTransientMode(path: "/", query: "x=1&variant=favorites"))
+        #expect(!g.leavesTransientMode(path: "/"))
+        #expect(!g.leavesTransientMode(path: "/", query: "variant=home"))
+        #expect(!g.leavesTransientMode(path: "/stories/alice/1/"))
+        // Saved modes never end this way, and normal mode has nothing to leave.
+        #expect(!guarded().leavesTransientMode(path: "/", query: "variant=following"))
+        #expect(!guarded("dmsOnly").leavesTransientMode(path: "/", query: "variant=following"))
+    }
+
     @Test func blockRulesWithASearchPatternCheckTheQuery() throws {
         var pack = ig
         pack.features["hideComments"]?.rules.routes = [

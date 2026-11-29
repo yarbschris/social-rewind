@@ -199,6 +199,8 @@ export interface ModeDef {
   transient?: boolean;
   /** Engine 5, native-only: offer a transient mode only while these features are on/off. */
   offerWhen?: { on?: string[]; off?: string[] };
+  /** Native-only: pages that end a transient mode (pathname regex, optional query regex). */
+  leaveOn?: { pattern: string; search?: string }[];
 }
 
 export interface CounterDef {

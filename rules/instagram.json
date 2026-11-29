@@ -2,7 +2,7 @@
   "$schema": "./schema/rule-pack.schema.json",
   "schemaVersion": 1,
   "platform": "instagram",
-  "revision": 25,
+  "revision": 26,
   "minEngineVersion": 5,
   "startPath": "/",
   "alwaysAllowRoutes": [
@@ -417,6 +417,12 @@
       "home": "/",
       "allowRoutes": [
         "^/stories/"
+      ],
+      "leaveOn": [
+        {
+          "pattern": "^/$",
+          "search": "[?&]variant=(?:following|favorites)(?:&|$)"
+        }
       ],
       "rules": {
         "css": [

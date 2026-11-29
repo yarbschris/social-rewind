@@ -26,6 +26,10 @@ struct PlatformBrowserView: View {
             browser.reminderSettings = model.reminders
             browser.routeGuard = model.routeGuard(for: platform)
             browser.onEvent = { [model, platform] event in model.handle(event, from: platform) }
+            browser.onLeaveTransientMode = { [model, platform, browser] url in
+                // e.g. Following picked from Instagram's menu in the Stories view: load it with the saved settings.
+                Self.switchTransientMode(to: nil, model: model, platform: platform, browser: browser, load: url)
+            }
             open()
         }
         .onDisappear { session.didClose() }
@@ -126,11 +130,17 @@ struct PlatformBrowserView: View {
     /// Loads the new mode's start page (a reload would keep the current page, e.g. the Following
     /// feed, which has no stories row).
     private func switchTransientMode(to id: String?) {
+        Self.switchTransientMode(to: id, model: model, platform: platform, browser: browser, load: nil)
+    }
+
+    /// `load` nil → the new mode's start page.
+    private static func switchTransientMode(to id: String?, model: AppModel, platform: Platform,
+                                            browser: BrowserController, load: URL?) {
         model.setTransientMode(id, for: platform)
         browser.routeGuard = model.routeGuard(for: platform)
         guard let scripts = model.injectedScripts(for: platform), let guardrail = browser.routeGuard else { return }
         browser.apply(scripts, liveUpdate: nil, reload: true,
-                      load: platform.startURL(startPath: guardrail.startPath))
+                      load: load ?? platform.startURL(startPath: guardrail.startPath))
     }
 
     private var topBar: some View {

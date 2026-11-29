@@ -10,5 +10,5 @@ let package = Package(
     targets: [
         .target(name: "RewindCore"),
         .testTarget(name: "RewindCoreTests", dependencies: ["RewindCore"]),
-    ]
+    ]   
 )

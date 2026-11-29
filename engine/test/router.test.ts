@@ -105,6 +105,15 @@ describe("Following feed (Block suggested posts)", () => {
     expect(evaluateRoute("/", dms)).toMatchObject({ action: "redirect", to: "/direct/inbox/", byMode: true });
   });
 
+  it("doesn't redirect away from a mode's home: the Stories view keeps the main feed", () => {
+    const stories = compile(config({ settings: settings({ mode: "storiesOnly" }) }));
+    expect(evaluateRoute("/", stories).action).toBe("allow");
+    expect(evaluateRoute("/", stories, "?variant=home").action).toBe("allow");
+    expect(evaluateRoute("/stories/alice/123/", stories).action).toBe("allow");
+    expect(evaluateRoute("/alice/", stories)).toMatchObject({ action: "redirect", to: "/", byMode: true });
+    expect(evaluateRoute("/reels/", stories)).toMatchObject({ action: "redirect", to: "/", byMode: true });
+  });
+
   it("drops a rule whose search pattern doesn't compile", () => {
     const errors: string[] = [];
     const pack = loadPack("instagram");

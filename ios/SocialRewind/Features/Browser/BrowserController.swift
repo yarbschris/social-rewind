@@ -41,6 +41,8 @@ final class BrowserController {
     @ObservationIgnored var reminderSettings = ReminderSettings()
     /// Native route backstop; refreshed whenever settings or the username change.
     @ObservationIgnored var routeGuard: RouteGuard?
+    /// The page went somewhere that ends the transient mode (see `RouteGuard.leavesTransientMode`).
+    @ObservationIgnored var onLeaveTransientMode: ((URL) -> Void)?
 
     @ObservationIgnored private var seenKeys = Set<String>()
     @ObservationIgnored private var readyTimeoutTask: Task<Void, Never>?
@@ -141,6 +143,9 @@ final class BrowserController {
             target = routeGuard.fallback
         } else if url.host?.lowercased() != platform.origin.host?.lowercased() {
             return // allowed auth/CDN host: platform routes don't apply
+        } else if routeGuard.leavesTransientMode(path: url.path, query: url.query) {
+            onLeaveTransientMode?(url)
+            return
         } else if case .navigate(let path) = routeGuard.evaluate(path: url.path, query: url.query) {
             target = path
         } else {
@@ -173,7 +178,8 @@ final class BrowserController {
 
     /// Installs new scripts for future loads. With `reload`, the page reloads now so both worlds
     /// pick up the new config; otherwise the isolated world gets a CSS/DOM-only live update.
-    func apply(_ scripts: InjectedScripts, liveUpdate: String?, reload: Bool) {
+    /// With `reload`, `load` names the page to load instead of reloading the current one.
+    func apply(_ scripts: InjectedScripts, liveUpdate: String?, reload: Bool, load: URL? = nil) {
         guard let webView else { return }
         scripts.install(in: webView.configuration.userContentController)
         installedScripts = scripts
@@ -183,7 +189,7 @@ final class BrowserController {
             // Cover the page now, not when WebKit reports the navigation: the page on screen
             // still runs the old filters until the reload starts.
             navigationStarted()
-            webView.reload()
+            if let load { webView.load(URLRequest(url: load)) } else { webView.reload() }
         } else if let liveUpdate {
             webView.evaluateJavaScript(liveUpdate, in: nil, in: InjectedScripts.isolatedWorld, completionHandler: nil)
         }

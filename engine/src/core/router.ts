@@ -45,9 +45,9 @@ export function evaluateRoute(pathname: string, rules: ActiveRules, search = "",
   if (rules.alwaysAllow.some((r) => r.test(pathname))) return { action: "allow" };
 
   const mode = rules.mode;
+  const isModeHome = !!mode && mode.home !== null && normalize(pathname) === normalize(mode.home);
   if (mode) {
-    const isHome = mode.home !== null && normalize(pathname) === normalize(mode.home);
-    const allowedByMode = isHome || mode.allow.some((r) => r.test(pathname));
+    const allowedByMode = isModeHome || mode.allow.some((r) => r.test(pathname));
     if (!allowedByMode) {
       // Home not resolvable yet (needs username): let "/" render until identity is known.
       if (mode.home === null) {
@@ -61,6 +61,9 @@ export function evaluateRoute(pathname: string, rules: ActiveRules, search = "",
     const m = route.pattern.exec(pathname);
     if (!m) continue;
     if (route.search && !route.search.test(search)) continue;
+    // A feature never redirects away from the mode's home (engine 5): in the Stories view, "/"
+    // stays the main feed instead of going on to the Following feed.
+    if (isModeHome && route.action === "redirect") continue;
     if (route.action === "redirect" && route.to) {
       const to = route.to.replace(/\$(\d)/g, (_, n: string) => encodeURIComponent(m[Number(n)] ?? ""));
       if (!isSafePath(to)) return { action: "block", reason: `${route.id}:unsafe-target` };

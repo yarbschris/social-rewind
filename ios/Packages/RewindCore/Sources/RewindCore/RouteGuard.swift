@@ -53,6 +53,16 @@ public struct RouteGuard: Sendable {
         return pack.startPath
     }
 
+    /// Whether this URL ends the active transient mode (its `leaveOn`). `query` as in `evaluate`.
+    public func leavesTransientMode(path rawPath: String, query: String? = nil) -> Bool {
+        guard let def = pack.modes?[settings.effectiveMode(for: pack)], def.isTransient else { return false }
+        let path = rawPath.isEmpty ? "/" : rawPath
+        let search = query.map { "?" + $0 } ?? ""
+        return (def.leaveOn ?? []).contains { rule in
+            Self.matches(rule.pattern, path) && (rule.search.map { Self.matches($0, search) } ?? true)
+        }
+    }
+
     /// `query` is the URL's query without the "?", as `URL.query` gives it.
     public func evaluate(path rawPath: String, query: String? = nil) -> Decision {
         let path = rawPath.isEmpty ? "/" : rawPath

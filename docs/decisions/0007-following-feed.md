@@ -1,6 +1,6 @@
 # 0007: Block suggested posts opens Instagram's Following feed
 
-**Status:** accepted (2026-11-27)
+**Status:** accepted (2026-11-27). Amended by [0008](0008-stories-view.md): a Stories view brings back the stories this feed lacks.
 
 ## Context
 Instagram's main feed is mostly suggested posts and reels. With Block suggested posts and Hide reels on (both default), almost every item was hidden, so the feed trickled in one post at a time (seen on device). Instagram also has a Following feed at `/?variant=following`: only accounts you follow, newest first. It exists on mobile web and scrolls smoothly in Social Rewind (checked on device by switching to it manually).

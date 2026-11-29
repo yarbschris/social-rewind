@@ -140,6 +140,50 @@
         },
         "rules": {
           "$ref": "#/$defs/ruleSet"
+        },
+        "transient": {
+          "description": "Never a saved setting: the browser offers it as a button, and it lasts until the user leaves it or a saved setting changes (engine 5).",
+          "type": "boolean"
+        },
+        "leaveOn": {
+          "description": "For a transient mode: pages that end it. When the site goes to one (e.g. Instagram's Following feed from its own menu), native leaves the mode and loads that page with the saved settings.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "pattern"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "pattern": {
+                "$ref": "#/$defs/regex"
+              },
+              "search": {
+                "$ref": "#/$defs/regex"
+              }
+            }
+          }
+        },
+        "offerWhen": {
+          "description": "For a transient mode: offered only in normal mode while every `on` feature is enabled and every `off` feature is disabled.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9]*$"
+              }
+            },
+            "off": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9]*$"
+              }
+            }
+          }
         }
       }
     },

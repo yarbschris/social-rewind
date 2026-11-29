@@ -31,7 +31,7 @@ struct PlatformSettingsView: View {
             Section {
                 Picker("Mode", selection: settingBinding(\.mode)) {
                     Text("Normal").tag(PlatformSettings.normalMode)
-                    ForEach(loaded.modeOrder, id: \.self) { id in
+                    ForEach(loaded.listedModes, id: \.self) { id in
                         Text(pack.modes?[id]?.title ?? id).tag(id)
                     }
                 }

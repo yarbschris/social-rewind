@@ -55,7 +55,7 @@ Native wraps each bundle as `(function(){ const __SR_CONFIG__ = {...}; <bundle> 
 
 Rule packs are declarative JSON, validated by `rules/schema/rule-pack.schema.json`. Each pack has a `version` and a `minEngineVersion`. A refreshed pack is used only if it parses, passes validation, has a compatible `minEngineVersion` and a newer `version` than the bundled one. Otherwise the app keeps using the bundled pack.
 
-A mode may be `transient` (engine 5): it's never a saved setting, and the browser's top bar offers it as a button while its `offerWhen` holds. It lasts until the user leaves it or a saved setting changes, including across closing and reopening the browser. Instagram's Stories view is one ([ADR 0009](decisions/0009-stories-view.md)).
+A mode may be `transient` (engine 5): it's never a saved setting, and the browser's top bar offers it as a button while its `offerWhen` holds. It lasts until the user leaves it or a saved setting changes, including across closing and reopening the browser. Instagram's Stories view is one ([ADR 0008](decisions/0008-stories-view.md)).
 
 What a pack **can't** do, and where that is enforced:
 

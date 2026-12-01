@@ -28,6 +28,7 @@ final class SharedStore {
         static let developer = "developer"
         static let stats = "stats"
         static let browserUsage = "browserUsage"
+        static let sleep = "sleep"
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
         static let shieldHandoff = "shieldHandoff"
@@ -127,6 +128,12 @@ final class SharedStore {
     /// Unlock windows (and later post mode) for a platform's native app.
     func screenTime(for platform: Platform) -> PlatformScreenTime { load(Key.screenTime(platform)) ?? PlatformScreenTime() }
     func setScreenTime(_ value: PlatformScreenTime, for platform: Platform) { save(value, Key.screenTime(platform)) }
+
+    /// Sleep mode, for every platform.
+    var sleep: SleepSettings {
+        get { load(Key.sleep) ?? SleepSettings() }
+        set { save(newValue, Key.sleep) }
+    }
 
     /// Time-limited unlocks of native apps (sign-in). Written by the app only; the extensions read them.
     var temporaryUnlocks: [TemporaryUnlock] {

@@ -13,7 +13,7 @@
 1. **Locked by default, with unlock windows.** The native app stays locked unless the user sets **unlock windows**: a start time, an end time and the weekdays it applies to (for example 12:00–12:30 on weekdays). The app is unshielded only inside a window. A family administrator will set these later (see "Family mode" in the roadmap), so the settings are one value that could sync as a unit.
 2. **Post mode.** Opens the real Instagram app for a set time, for things the web can't do (posting, editing a post, full Reels).
    - **Off by default.** Turning it on needs the settings PIN.
-   - **Time limit:** how long a session lasts. Changing it needs the PIN (see open question 1).
+   - **Time limit:** how long a session lasts. A longer limit needs the PIN; a shorter one doesn't.
    - **Started from** Home (a button on the platform's row) or the shield's **secondary button** ("Use Instagram for 10 min"). Never from the filtered browser, per ADR 0005.
    - **10-second countdown** before it unlocks. Leaving the countdown cancels it.
    - When the time is up, the app is shielded again. A notification warns a minute before. The user can end it early from Home.
@@ -64,7 +64,7 @@ Following ADR 0005, only loosening asks for the PIN:
 | Setting | Loosens (needs PIN) | Tightens (no PIN) |
 |---|---|---|
 | Unlock windows | add one, lengthen one, add a weekday | remove, shorten, drop a weekday |
-| Post mode | turn on, longer limit | turn off, shorter limit (open question 1) |
+| Post mode | turn on, longer limit | turn off, shorter limit |
 | Sleep mode | turn off, shorten, drop a weekday | turn on, lengthen, add a weekday |
 | Daily time limit | raise or remove | add or lower |
 
@@ -98,7 +98,7 @@ Check these on a phone before relying on them, in this order:
 - **Secondary button.** It can answer `openParentalControlsApp`, and the handoff intent reaches the app.
 - **Warning notification.** One posted from the monitor extension is delivered.
 
-## Open questions
-1. **Shortening post mode's limit.** Should it need the PIN? ADR 0005 says tightening never does. The request was "changing the time limit requires the PIN". Recommendation: only a longer limit needs it.
-2. **Daily cap on post mode.** Should there be a maximum number of sessions a day, or a cooldown between them? Recommendation: none at first. Add one if the countdown isn't enough friction.
-3. **Does post-mode time count toward the daily limit?** Recommendation: no. The daily limit covers the filtered browser, and post mode has its own limit.
+## Settled (2026-12-01)
+1. **Shortening post mode's limit** needs no PIN. Only a longer limit does, per ADR 0005.
+2. **No daily cap** on post-mode sessions, and no cooldown, for now. Revisit after testing on a device.
+3. **Post-mode time doesn't count toward the daily limit.** The daily limit covers the filtered browser; post mode has its own limit.

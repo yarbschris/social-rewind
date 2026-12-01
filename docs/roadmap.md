@@ -41,7 +41,7 @@ No Screen Time equivalent. Options are an AccessibilityService (strict Google Pl
 ## Later features
 **Painless sign-in** (next): sign in before locking, a coach for each kind of Meta login check, a code-based backup method, and session health. See [plans/painless-sign-in.md](plans/painless-sign-in.md).
 
-**Screen Time controls** (planned): native apps locked by default with unlock windows, post mode (a timed unlock of the real app), sleep mode and daily time limits. See [plans/screen-time-controls.md](plans/screen-time-controls.md).
+**Screen Time controls** (🚧 built in PRs #35–#39; needs the device checks in `docs/spikes/instagram-checklist.md`): native apps locked by default with unlock windows, post mode (a timed unlock of the real app), sleep mode and daily time limits. See [plans/screen-time-controls.md](plans/screen-time-controls.md).
 
 Weekly on-device stats.
 

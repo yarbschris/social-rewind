@@ -1,6 +1,6 @@
 # Plan: unlock windows, post mode, sleep mode and time limits
 
-**Status:** proposed (2026-12-01). Instagram first. Every piece is per platform unless it says otherwise.
+**Status:** built (2026-12-01) in PRs #35–#39, ADRs 0010–0014. Waiting on the device checks in `docs/spikes/instagram-checklist.md`. Instagram first. Every piece is per platform unless it says otherwise.
 
 ## What exists today
 - A locked platform's native app is shielded all day, every day (`ShieldManager`, `AppModel.applyShields`). The only switch is the lock toggle in Locked apps, behind the settings PIN.
@@ -37,7 +37,7 @@ With windows and timed unlocks, either side would re-shield in the middle of a w
 
 ### Screen Time schedules
 - **Unlock windows:** a repeating `DeviceActivitySchedule` per window per weekday, or one daily schedule when it applies every day. The extension recomputes at each start and end.
-- **Post mode:** a one-off schedule from now to now + limit, with `warningTime` of one minute. `intervalWillEndWarning` posts the "1 minute left" notification.
+- **Post mode:** a one-off schedule that ends when the session does. Every interval lasts 16 minutes, a minute over Screen Time's minimum. So for sessions under 16 minutes it starts in the past, with a 16-minute backup from now (`PostModeSchedule`). The app schedules the "1 minute left" and "locked again" notifications itself when the session starts; the extension isn't involved.
 - **Sleep:** one repeating schedule per weekday. The filtered browser enforces it in the app (see below).
 - **Activity names** carry their kind and platform (`window.instagram.3.2`, `post.instagram`, `signin.instagram`, `sleep.2`), so changing the settings can stop exactly the old ones.
 - **Re-registering:** when settings change, stop every activity we own and register the new set.
@@ -76,7 +76,7 @@ Starting a post-mode session doesn't need the PIN; the countdown is the friction
 - `BuildFeatures.screenTime` hides the native-app parts in the TestFlight preview. Time limits and sleep for the filtered browser still work there.
 
 ## Phases
-Each phase is one branch and PR. Phases 2–5 each get an ADR.
+Each phase is one branch and PR, each with its own ADR (0010–0014).
 1. **Lock policy foundation** (`ios/lock-policy`). Covers `LockPolicy` with tests, persisted temporary unlocks, the single shield-apply function used by the app and the extension, and moving the sign-in unlock onto it. Users see no change.
 2. **Unlock windows** (`ios/unlock-windows`). Covers the settings, the PIN rules, the editor in Locked apps, the schedules, and the shield's "Opens at …" text.
 3. **Post mode** (`ios/post-mode`). Covers the setting (off by default), the Home button, the shield's secondary button with the handoff intent, the countdown, the expiry schedule, the warning notification and ending early.

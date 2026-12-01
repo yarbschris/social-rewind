@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Binding var tab: AppTab
     /// Platforms pushed onto the stack show their settings (Settings, or Post mode while it's off).
     @State private var path = NavigationPath()
 
@@ -18,13 +19,6 @@ struct HomeView: View {
                 }
 
                 Section {
-                    NavigationLink { SleepModeView() } label: { SleepModeRow() }
-                    NavigationLink { SettingsPinView() } label: {
-                        LabeledContent("Settings PIN", value: model.settingsPin == nil ? "Off" : "On")
-                    }
-                }
-
-                Section {
                     EmptyView()
                 } footer: {
                     let later = Platform.allCases.filter { !$0.isAvailable }.map(\.displayName)
@@ -34,54 +28,11 @@ struct HomeView: View {
                 }
             }
             .navigationTitle("Social Rewind")
+            .swipesBetweenTabs($tab)
             .navigationDestination(for: Platform.self) { platform in
                 PlatformSettingsView(platform: platform)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { StatsView() } label: { Image(systemName: "chart.bar") }
-                        .accessibilityLabel("Today's stats")
-                }
-            }
-            .fullScreenCover(item: fullScreen) { item in
-                switch item {
-                case .browser(let platform):
-                    PlatformBrowserView(session: model.browserSessions.session(for: platform))
-                        .environment(model)
-                case .postMode(let platform):
-                    PostModeCountdownView(platform: platform)
-                        .environment(model)
-                }
-            }
         }
-    }
-}
-
-/// What covers Home. One cover with two kinds, so switching from the browser to a post-mode
-/// countdown replaces it instead of presenting a second cover on top.
-private enum FullScreen: Identifiable, Hashable {
-    case browser(Platform)
-    case postMode(Platform)
-
-    var id: String {
-        switch self {
-        case .browser(let p): "browser.\(p.rawValue)"
-        case .postMode(let p): "postMode.\(p.rawValue)"
-        }
-    }
-}
-
-extension HomeView {
-    private var fullScreen: Binding<FullScreen?> {
-        Binding(
-            get: { model.postModeCountdown.map(FullScreen.postMode) ?? model.openPlatform.map(FullScreen.browser) },
-            set: { item in
-                if item == nil {
-                    model.postModeCountdown = nil
-                    model.openPlatform = nil
-                }
-            }
-        )
     }
 }
 

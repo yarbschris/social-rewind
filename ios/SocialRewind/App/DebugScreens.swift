@@ -29,7 +29,7 @@ struct DebugScreenView: View {
         case .authorizeFailed: OnboardingView(startAt: .authorize, debugError: true)
         case .pick: OnboardingView(startAt: .pick(.instagram))
         case .notifications: OnboardingView(startAt: .notifications)
-        case .home: HomeView()
+        case .home: MainTabView()
         case .settings: NavigationStack { PlatformSettingsView(platform: .instagram) }
         case .stats: NavigationStack { StatsView() }
         case .browser: BrowserDebugScreen()

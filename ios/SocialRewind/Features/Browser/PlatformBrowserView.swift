@@ -12,6 +12,13 @@ struct PlatformBrowserView: View {
     @State private var webView: WKWebView?
     @State private var prepared = false
     @State private var showSignInHelp = false
+    /// Daily limit (and later sleep mode). Checked on open and every few seconds while open.
+    @State private var access: BrowserAccess = .open(remaining: nil)
+    @State private var showLimitWarning = false
+    @State private var warnedAboutLimit = false
+
+    /// How often the time in the browser is saved and the limit checked.
+    private static let usageTick: Duration = .seconds(15)
 
     private var platform: Platform { session.platform }
     private var browser: BrowserController { session.controller }
@@ -30,9 +37,20 @@ struct PlatformBrowserView: View {
                 // e.g. Following picked from Instagram's menu in the Stories view: load it with the saved settings.
                 Self.switchTransientMode(to: nil, model: model, platform: platform, browser: browser, load: url)
             }
-            open()
+            model.browserDidOpen(platform)
+            access = model.browserAccess(platform)
+            if access.isOpen { open() } else { prepared = true }
         }
-        .onDisappear { session.didClose() }
+        .onDisappear {
+            model.browserDidClose(platform)
+            session.didClose()
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.usageTick)
+                if !Task.isCancelled { checkUsage() }
+            }
+        }
         .onChange(of: model.settings(for: platform)) { old, new in
             // grayscale and postCounter are CSS/DOM-only and update live in the isolated world.
             // Anything else (mode, features → routes/network) needs a reload so the page-world
@@ -84,6 +102,23 @@ struct PlatformBrowserView: View {
         session.didOpen()
     }
 
+    /// Saves the time so far and applies the daily limit: a minute's warning, then the limit screen.
+    private func checkUsage() {
+        model.recordUsage(platform)
+        let new = model.browserAccess(platform)
+        switch (access.isOpen, new.isOpen) {
+        case (true, false): session.suspendMedia(true)
+        case (false, true):
+            if webView == nil { open() } else { session.suspendMedia(false) }
+        default: break
+        }
+        if case .open(let remaining?) = new, remaining <= 60, !warnedAboutLimit {
+            warnedAboutLimit = true
+            withAnimation { showLimitWarning = true }
+        }
+        access = new
+    }
+
     private func reapply(reload: Bool) {
         browser.routeGuard = model.routeGuard(for: platform)
         guard let scripts = model.injectedScripts(for: platform) else { return }
@@ -91,7 +126,12 @@ struct PlatformBrowserView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let webView {
+        if case .limitReached(let until) = access {
+            BrowserBlockedView(title: "Daily limit reached",
+                               systemImage: "hourglass",
+                               message: "You've used today's \(model.screenTime(for: platform).dailyLimitMinutes) minutes of \(platform.displayName). It opens again \(LockCopy.moment(until)).",
+                               close: { dismiss() })
+        } else if let webView {
             ZStack {
                 WebViewContainer(webView: webView)
                 // Fail closed: cover the page until the engine reports ready.
@@ -100,6 +140,7 @@ struct PlatformBrowserView: View {
                 }
             }
             .overlay(alignment: .bottom) { blockedNotice }
+            .overlay(alignment: .top) { limitWarning }
         } else if !prepared {
             Color(.systemBackground)
         } else {
@@ -180,6 +221,22 @@ struct PlatformBrowserView: View {
         .background(.bar)
     }
 
+    @ViewBuilder private var limitWarning: some View {
+        if showLimitWarning {
+            Text("1 minute left today")
+                .font(.footnote.weight(.medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .padding(.top, 12)
+                .transition(.opacity)
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    withAnimation { showLimitWarning = false }
+                }
+        }
+    }
+
     @ViewBuilder private var blockedNotice: some View {
         if browser.lastBlockedPath != nil {
             Text("Blocked by your settings")
@@ -193,6 +250,24 @@ struct PlatformBrowserView: View {
                     try? await Task.sleep(for: .seconds(2))
                     withAnimation { browser.clearBlockedNotice() }
                 }
+        }
+    }
+}
+
+/// Shown instead of the page when the browser can't be used right now (daily limit, sleep mode).
+struct BrowserBlockedView: View {
+    let title: String
+    let systemImage: String
+    let message: String
+    let close: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Close", action: close).buttonStyle(.borderedProminent)
         }
     }
 }

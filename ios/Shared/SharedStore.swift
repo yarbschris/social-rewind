@@ -27,6 +27,7 @@ final class SharedStore {
         static let reminders = "reminders"
         static let developer = "developer"
         static let stats = "stats"
+        static let browserUsage = "browserUsage"
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
         static let shieldHandoff = "shieldHandoff"
@@ -88,6 +89,12 @@ final class SharedStore {
     var stats: ViewStats {
         get { load(Key.stats) ?? ViewStats() }
         set { save(newValue, Key.stats) }
+    }
+
+    /// Time spent in each filtered browser per day (daily limits).
+    var browserUsage: BrowserUsage {
+        get { load(Key.browserUsage) ?? BrowserUsage() }
+        set { save(newValue, Key.browserUsage) }
     }
 
     // MARK: Screen Time

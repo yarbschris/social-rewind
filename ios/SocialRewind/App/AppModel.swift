@@ -18,6 +18,10 @@ final class AppModel {
     private(set) var selections: [Platform: FamilyActivitySelection] = [:]
     private(set) var lockedPlatforms: Set<Platform> = []
     private(set) var stats: ViewStats
+    /// Time in each filtered browser per day, for daily limits.
+    private(set) var browserUsage: BrowserUsage
+    /// When the current visit to each open browser started counting.
+    @ObservationIgnored private var visitStarts: [Platform: Date] = [:]
     private(set) var lastRuleRefresh: Date?
     /// Known account handles. A change makes an open browser reload so the page-world bundle gets it.
     private(set) var usernames: [Platform: String] = [:]
@@ -80,6 +84,7 @@ final class AppModel {
         developer = store.developer
         settingsPin = store.settingsPin
         stats = store.stats
+        browserUsage = store.browserUsage
         lastRuleRefresh = store.lastRuleRefresh
         for platform in Platform.allCases where platform.isAvailable {
             if let pack = RulePackLoader.load(platform) {
@@ -309,6 +314,50 @@ final class AppModel {
         }
     }
 
+    // MARK: Daily limits (in the app, ADR 0013)
+
+    /// The browser is on screen: start counting.
+    func browserDidOpen(_ platform: Platform, at now: Date = .now) {
+        visitStarts[platform] = now
+    }
+
+    /// The browser closed: count the visit and stop.
+    func browserDidClose(_ platform: Platform, at now: Date = .now) {
+        recordUsage(platform, at: now)
+        visitStarts[platform] = nil
+    }
+
+    /// Adds the time since the visit's last checkpoint, and starts a new one.
+    func recordUsage(_ platform: Platform, at now: Date = .now) {
+        guard let start = visitStarts[platform] else { return }
+        browserUsage.add(platform: platform, from: start, to: now)
+        browserUsage.prune(now: now)
+        store.browserUsage = browserUsage
+        visitStarts[platform] = now
+    }
+
+    /// Time in the platform's browser today, including the visit in progress.
+    func usedToday(_ platform: Platform, at now: Date = .now) -> TimeInterval {
+        let current = visitStarts[platform].map { now.timeIntervalSince(max($0, Calendar.current.startOfDay(for: now))) } ?? 0
+        return browserUsage.seconds(platform: platform, on: now) + max(current, 0)
+    }
+
+    func browserAccess(_ platform: Platform, at now: Date = .now) -> BrowserAccess {
+        BrowserAccess.evaluate(dailyLimitMinutes: screenTime(for: platform).dailyLimitMinutes,
+                               usedToday: usedToday(platform, at: now), at: now)
+    }
+
+    /// Leaving the app stops the clock on any open browser.
+    private func pauseVisits() {
+        for platform in visitStarts.keys { recordUsage(platform) }
+        visitStarts = [:]
+    }
+
+    /// Coming back with a browser still open starts its clock again.
+    private func resumeVisit() {
+        if let platform = openPlatform, visitStarts[platform] == nil { visitStarts[platform] = .now }
+    }
+
     // MARK: Deep links
 
     /// The shield opened the app directly (`ShieldHandoff`): open the platform it was for.
@@ -402,6 +451,15 @@ final class AppModel {
         updateScreenTime(for: platform, loosens: Loosening.postMode(from: old, to: settings),
                          "Turning on post mode, or making it longer, needs your settings PIN.") {
             $0.postMode = settings
+        }
+    }
+
+    /// Adding or lowering a daily limit is free; raising or removing one needs the PIN.
+    func setDailyLimit(_ minutes: Int, for platform: Platform) {
+        let old = screenTime(for: platform).dailyLimitMinutes
+        updateScreenTime(for: platform, loosens: Loosening.dailyLimit(from: old, to: minutes),
+                         "Raising or removing \(platform.displayName)'s daily limit needs your settings PIN.") {
+            $0.dailyLimitMinutes = minutes
         }
     }
 
@@ -549,6 +607,7 @@ final class AppModel {
     func appDidEnterBackground() {
         wasInBackground = true
         lockSettings()
+        pauseVisits()
     }
 
     /// Re-evaluates the shield on every return (an unlock may have ended while away). Coming back
@@ -561,6 +620,7 @@ final class AppModel {
             wasInBackground = false
             endSignInUnlocks()
         }
+        resumeVisit()
         refreshShields()
     }
 

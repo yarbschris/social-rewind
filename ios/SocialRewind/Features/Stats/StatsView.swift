@@ -9,7 +9,8 @@ struct StatsView: View {
         List {
             Section("Today") {
                 ForEach(Platform.allCases.filter(\.isAvailable)) { platform in
-                    LabeledContent(platform.displayName, value: "\(model.stats.count(platform: platform)) posts")
+                    LabeledContent(platform.displayName,
+                                   value: "\(model.stats.count(platform: platform)) posts · \(Int(model.usedToday(platform) / 60)) min")
                 }
             }
 

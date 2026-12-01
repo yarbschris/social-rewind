@@ -110,7 +110,9 @@ extension View {
                 let dy = value.translation.height
                 guard abs(dx) > 80, abs(dx) > abs(dy) * 2,
                       let next = tab.wrappedValue.neighbour(dx < 0 ? 1 : -1) else { return }
-                withAnimation(.easeInOut(duration: 0.2)) { tab.wrappedValue = next }
+                // No SwiftUI animation: the tab bar animates its own highlight, as on a tap. Wrapping
+                // this in withAnimation pushed that highlight past the bar's edge in one direction.
+                tab.wrappedValue = next
             }
         )
     }

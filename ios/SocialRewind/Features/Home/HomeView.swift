@@ -18,9 +18,7 @@ struct HomeView: View {
                 }
 
                 Section {
-                    NavigationLink { SleepModeView() } label: {
-                        LabeledContent("Sleep mode", value: model.sleep.enabled ? LockCopy.range(model.sleep.window) : "Off")
-                    }
+                    NavigationLink { SleepModeView() } label: { SleepModeRow() }
                     NavigationLink { SettingsPinView() } label: {
                         LabeledContent("Settings PIN", value: model.settingsPin == nil ? "Off" : "On")
                     }

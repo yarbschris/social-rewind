@@ -20,6 +20,8 @@ final class AppModel {
     private(set) var stats: ViewStats
     /// Time in each filtered browser per day, for daily limits.
     private(set) var browserUsage: BrowserUsage
+    /// Time in post mode per day, from finished sessions.
+    private(set) var postModeUsage: BrowserUsage
     /// When the current visit to each open browser started counting.
     @ObservationIgnored private var visitStarts: [Platform: Date] = [:]
     private(set) var lastRuleRefresh: Date?
@@ -87,6 +89,7 @@ final class AppModel {
         settingsPin = store.settingsPin
         stats = store.stats
         browserUsage = store.browserUsage
+        postModeUsage = store.postModeUsage
         sleep = store.sleep
         lastRuleRefresh = store.lastRuleRefresh
         for platform in Platform.allCases where platform.isAvailable {
@@ -418,12 +421,22 @@ final class AppModel {
 
     private func refreshShields(at now: Date = .now) {
         let live = LockPolicy.pruned(temporaryUnlocks, at: now)
-        if live != temporaryUnlocks { saveUnlocks(live) }
+        if live != temporaryUnlocks { saveUnlocks(live, at: now) }
         guard BuildFeatures.screenTime else { return }
         ShieldState.apply(from: store, at: now)
     }
 
-    private func saveUnlocks(_ unlocks: [TemporaryUnlock]) {
+    /// Every change to the unlocks goes through here, so a post-mode session that ends (on time,
+    /// early, or replaced) is added to `postModeUsage` exactly once.
+    private func saveUnlocks(_ unlocks: [TemporaryUnlock], at now: Date = .now) {
+        let finished = temporaryUnlocks.filter { $0.reason == .postMode && !unlocks.contains($0) }
+        if !finished.isEmpty {
+            for session in finished {
+                postModeUsage.add(platform: session.platform, from: session.start, to: min(session.end, now))
+            }
+            postModeUsage.prune(now: now)
+            store.postModeUsage = postModeUsage
+        }
         temporaryUnlocks = unlocks
         store.temporaryUnlocks = unlocks
     }
@@ -564,6 +577,14 @@ final class AppModel {
 
     func activePostMode(_ platform: Platform, at now: Date = .now) -> TemporaryUnlock? {
         temporaryUnlocks.first { $0.platform == platform && $0.reason == .postMode && $0.isActive(at: now) }
+    }
+
+    /// Time in post mode today, including the session in progress.
+    func postModeUsedToday(_ platform: Platform, at now: Date = .now) -> TimeInterval {
+        let running = activePostMode(platform, at: now).map {
+            now.timeIntervalSince(max($0.start, Calendar.current.startOfDay(for: now)))
+        } ?? 0
+        return postModeUsage.seconds(platform: platform, on: now) + max(running, 0)
     }
 
     /// Shows the countdown (from Home or the shield's secondary button). Closes the browser first:

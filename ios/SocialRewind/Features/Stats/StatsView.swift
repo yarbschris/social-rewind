@@ -9,8 +9,7 @@ struct StatsView: View {
         List {
             Section("Today") {
                 ForEach(Platform.allCases.filter(\.isAvailable)) { platform in
-                    LabeledContent(platform.displayName,
-                                   value: "\(model.stats.count(platform: platform)) posts · \(Int(model.usedToday(platform) / 60)) min")
+                    LabeledContent(platform.displayName, value: todaySummary(platform))
                 }
             }
 
@@ -28,6 +27,14 @@ struct StatsView: View {
             }
         }
         .navigationTitle("Stats")
+    }
+
+    /// Posts and minutes here, plus post-mode minutes in the real app when there were any.
+    private func todaySummary(_ platform: Platform) -> String {
+        var parts = ["\(model.stats.count(platform: platform)) posts", "\(Int(model.usedToday(platform) / 60)) min"]
+        let post = Int(model.postModeUsedToday(platform) / 60)
+        if BuildFeatures.screenTime && post > 0 { parts.append("\(post) min post mode") }
+        return parts.joined(separator: " · ")
     }
 
     private var lastSevenDays: [Date] {

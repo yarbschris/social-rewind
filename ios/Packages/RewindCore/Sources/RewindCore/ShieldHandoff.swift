@@ -9,13 +9,30 @@ public struct ShieldHandoff: Codable, Sendable, Equatable {
     /// Long enough for the system to open the app; short enough to be about this tap only.
     public static let lifetime: TimeInterval = 30
 
+    public enum Intent: String, Codable, Sendable {
+        /// The primary button: open the platform's filtered browser.
+        case openBrowser
+        /// The secondary button: start post mode (the app shows the countdown first).
+        case postMode
+    }
+
     /// nil when the shielded token isn't in any saved selection: just open the app.
     public var platform: Platform?
+    public var intent: Intent
     public var createdAt: Date
 
-    public init(platform: Platform?, createdAt: Date = .now) {
+    public init(platform: Platform?, intent: Intent = .openBrowser, createdAt: Date = .now) {
         self.platform = platform
+        self.intent = intent
         self.createdAt = createdAt
+    }
+
+    // A handoff written by an older extension has no intent.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        platform = try c.decodeIfPresent(Platform.self, forKey: .platform)
+        intent = try c.decodeIfPresent(Intent.self, forKey: .intent) ?? .openBrowser
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
     }
 
     /// Whether this handoff still belongs to the tap that made it. A record from the future (clock

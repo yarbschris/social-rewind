@@ -6,6 +6,8 @@ public struct TemporaryUnlock: Codable, Sendable, Equatable {
     public enum Reason: String, Codable, Sendable {
         /// "Unlock to approve" a login in the native app. Ends when the user comes back to Social Rewind.
         case signIn
+        /// Post mode: the real app for a set time. Coming back to Social Rewind doesn't end it.
+        case postMode
     }
 
     public var platform: Platform
@@ -32,7 +34,7 @@ public struct LockStatus: Equatable, Sendable {
         case locked
         /// Unlocked by one of the user's unlock windows.
         case unlockWindow
-        /// Unlocked for a while (sign-in).
+        /// Unlocked for a while (sign-in or post mode).
         case temporary(TemporaryUnlock.Reason)
     }
 
@@ -97,6 +99,13 @@ public struct LockPolicy: Sendable {
     /// The temporary unlock in force, if any. With several, the one that lasts longest.
     public func activeUnlock(for platform: Platform, at now: Date) -> TemporaryUnlock? {
         unlocks.filter { $0.platform == platform && $0.isActive(at: now) }.max { $0.end < $1.end }
+    }
+
+    /// Whether a post-mode session can start: the app is locked, post mode is on and no session is running.
+    public func canStartPostMode(for platform: Platform, at now: Date) -> Bool {
+        lockedPlatforms.contains(platform)
+            && screenTime[platform]?.postMode.enabled == true
+            && !unlocks.contains { $0.platform == platform && $0.reason == .postMode && $0.isActive(at: now) }
     }
 
     /// Drops unlocks that have ended.

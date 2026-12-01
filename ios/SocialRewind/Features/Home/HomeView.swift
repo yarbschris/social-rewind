@@ -19,6 +19,8 @@ struct HomeView: View {
                     }
                 }
 
+                PostModeSection()
+
                 Section {
                     NavigationLink { SettingsPinView() } label: {
                         LabeledContent("Settings PIN", value: model.settingsPin == nil ? "Off" : "On")
@@ -47,10 +49,81 @@ struct HomeView: View {
                     }
                 }
             }
-            .fullScreenCover(item: $model.openPlatform) { platform in
-                PlatformBrowserView(session: model.browserSessions.session(for: platform))
-                    .environment(model)
+            .fullScreenCover(item: fullScreen) { item in
+                switch item {
+                case .browser(let platform):
+                    PlatformBrowserView(session: model.browserSessions.session(for: platform))
+                        .environment(model)
+                case .postMode(let platform):
+                    PostModeCountdownView(platform: platform)
+                        .environment(model)
+                }
             }
+        }
+    }
+}
+
+/// What covers Home. One cover with two kinds, so switching from the browser to a post-mode
+/// countdown replaces it instead of presenting a second cover on top.
+private enum FullScreen: Identifiable, Hashable {
+    case browser(Platform)
+    case postMode(Platform)
+
+    var id: String {
+        switch self {
+        case .browser(let p): "browser.\(p.rawValue)"
+        case .postMode(let p): "postMode.\(p.rawValue)"
+        }
+    }
+}
+
+extension HomeView {
+    private var fullScreen: Binding<FullScreen?> {
+        Binding(
+            get: { model.postModeCountdown.map(FullScreen.postMode) ?? model.openPlatform.map(FullScreen.browser) },
+            set: { item in
+                if item == nil {
+                    model.postModeCountdown = nil
+                    model.openPlatform = nil
+                }
+            }
+        )
+    }
+}
+
+/// Start or end post mode, for platforms that have it on.
+private struct PostModeSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let platforms = Platform.allCases.filter {
+            $0.isAvailable && BuildFeatures.screenTime && model.hasApp($0)
+                && model.lockedPlatforms.contains($0) && model.screenTime(for: $0).postMode.enabled
+        }
+        if !platforms.isEmpty {
+            Section {
+                ForEach(platforms) { platform in
+                    TimelineView(.everyMinute) { context in
+                        row(platform, now: context.date)
+                    }
+                }
+            } header: {
+                Text("Post mode")
+            } footer: {
+                Text("Opens the real app after a 10-second countdown, and locks it again when the time's up.")
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ platform: Platform, now: Date) -> some View {
+        if let session = model.activePostMode(platform, at: now) {
+            LabeledContent("\(platform.displayName) app open", value: "until \(LockCopy.moment(session.end, now: now))")
+            Button("Lock it now", role: .destructive) { model.endPostMode(platform) }
+        } else {
+            Button("Use the \(platform.displayName) app for \(model.screenTime(for: platform).postMode.minutes) min") {
+                model.requestPostMode(platform)
+            }
+            .disabled(!model.canStartPostMode(platform, at: now))
         }
     }
 }
@@ -155,6 +228,7 @@ struct LockedAppsView: View {
                         } label: {
                             LabeledContent("Unlock times", value: unlockTimesSummary(platform))
                         }
+                        PostModeControls(platform: platform)
                     }
                 } header: {
                     Text(platform.displayName)
@@ -221,5 +295,38 @@ struct AppPickerRow: View {
             return "Select only the \(platform.displayName) app."
         }
         return nil
+    }
+}
+
+/// Post mode's switch and time limit. Turning it on or lengthening it asks for the PIN.
+private struct PostModeControls: View {
+    @Environment(AppModel.self) private var model
+    let platform: Platform
+
+    var body: some View {
+        let settings = model.screenTime(for: platform).postMode
+        Toggle(isOn: binding(\.enabled)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Post mode")
+                Text("Open the real app for a while, from Home or the lock screen.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        if settings.enabled {
+            Picker("Time limit", selection: binding(\.minutes)) {
+                ForEach(PostModeSettings.durations, id: \.self) { Text("\($0) min").tag($0) }
+            }
+        }
+    }
+
+    private func binding<T>(_ keyPath: WritableKeyPath<PostModeSettings, T>) -> Binding<T> {
+        Binding(
+            get: { model.screenTime(for: platform).postMode[keyPath: keyPath] },
+            set: { value in
+                var new = model.screenTime(for: platform).postMode
+                new[keyPath: keyPath] = value
+                model.setPostMode(new, for: platform)
+            }
+        )
     }
 }

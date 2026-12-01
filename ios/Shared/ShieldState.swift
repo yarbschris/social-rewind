@@ -14,6 +14,11 @@ enum ShieldState {
 
     static func signInActivity(for platform: Platform) -> String { signInActivityPrefix + platform.rawValue }
 
+    /// `ShieldActionResponse.openParentalControlsApp` (ADR 0009), documented by Apple but not in the
+    /// iOS 26.2 SDK's Swift interface, so it can't be named here. nil on iOS versions that don't know it.
+    /// Swap in the named case once the project builds with an SDK that has it.
+    static var openAppResponse: ShieldActionResponse? { ShieldActionResponse(rawValue: 3) }
+
     /// The lock policy, from what's saved in the App Group.
     static func policy(from store: SharedStore = SharedStore()) -> LockPolicy {
         LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),

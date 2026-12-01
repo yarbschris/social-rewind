@@ -26,6 +26,12 @@ public enum Loosening {
         return lessOften(old.everyPosts, new.everyPosts) || lessOften(old.everyMinutes, new.everyMinutes)
     }
 
+    /// Turning post mode on, or giving it a longer time limit. Turning it off or shortening it doesn't.
+    public static func postMode(from old: PostModeSettings, to new: PostModeSettings) -> Bool {
+        guard new.enabled else { return false }
+        return !old.enabled || new.minutes > old.minutes
+    }
+
     /// Unlock windows loosen when the new set leaves the app unlocked at any minute of the week the
     /// old set didn't: adding a window, making one longer or adding a weekday.
     public static func unlockWindows(from old: [WeeklyWindow], to new: [WeeklyWindow]) -> Bool {

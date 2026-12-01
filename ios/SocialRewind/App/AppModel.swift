@@ -29,6 +29,8 @@ final class AppModel {
 
     /// The platform shown full screen in a filtered browser.
     var openPlatform: Platform?
+    /// A post-mode countdown being shown, for this platform's native app.
+    var postModeCountdown: Platform?
     /// Each platform's web view, kept between opens.
     @ObservationIgnored let browserSessions = BrowserSessionStore()
 
@@ -314,8 +316,11 @@ final class AppModel {
     func consumeShieldHandoff() {
         guard let handoff = store.shieldHandoff else { return }
         store.shieldHandoff = nil
-        guard handoff.isFresh() else { return }
-        if let platform = handoff.platform { handle(url: DeepLink.open(platform).url) }
+        guard handoff.isFresh(), let platform = handoff.platform else { return }
+        switch handoff.intent {
+        case .openBrowser: handle(url: DeepLink.open(platform).url)
+        case .postMode: requestPostMode(platform)
+        }
     }
 
     func handle(url: URL) {
@@ -391,6 +396,15 @@ final class AppModel {
         }
     }
 
+    /// Turning post mode on or lengthening it needs the PIN; turning it off or shortening it doesn't.
+    func setPostMode(_ settings: PostModeSettings, for platform: Platform) {
+        let old = screenTime(for: platform).postMode
+        updateScreenTime(for: platform, loosens: Loosening.postMode(from: old, to: settings),
+                         "Turning on post mode, or making it longer, needs your settings PIN.") {
+            $0.postMode = settings
+        }
+    }
+
     /// Adding a window, or making one longer, needs the PIN; removing or shortening one doesn't.
     func setUnlockWindows(_ windows: [WeeklyWindow], for platform: Platform) {
         let old = screenTime(for: platform).unlockWindows
@@ -459,6 +473,62 @@ final class AppModel {
         saveUnlocks(temporaryUnlocks + [TemporaryUnlock(platform: platform, reason: .signIn, start: now, end: end)])
         applyShields()
         return true
+    }
+
+    // MARK: Post mode
+
+    func canStartPostMode(_ platform: Platform, at now: Date = .now) -> Bool {
+        BuildFeatures.screenTime && hasApp(platform) && lockPolicy.canStartPostMode(for: platform, at: now)
+    }
+
+    func activePostMode(_ platform: Platform, at now: Date = .now) -> TemporaryUnlock? {
+        temporaryUnlocks.first { $0.platform == platform && $0.reason == .postMode && $0.isActive(at: now) }
+    }
+
+    /// Shows the countdown (from Home or the shield's secondary button). Closes the browser first:
+    /// both are full-screen covers.
+    func requestPostMode(_ platform: Platform) {
+        guard onboardingComplete, canStartPostMode(platform) else { return }
+        openPlatform = nil
+        postModeCountdown = platform
+    }
+
+    /// Unlocks the native app for the platform's post-mode time limit, once the countdown has run.
+    /// Starts the Screen Time activities that re-lock it first, and stays locked if none starts.
+    func startPostMode(_ platform: Platform) -> Bool {
+        guard canStartPostMode(platform) else { return false }
+        let now = Date.now
+        let minutes = screenTime(for: platform).postMode.minutes
+        let schedule = PostModeSchedule(start: now, minutes: minutes)
+        var started = false
+        do {
+            try ActivityScheduler.startOneOff(PostModeSchedule.activity(for: platform), from: schedule.main.start, to: schedule.main.end)
+            started = true
+        } catch {
+            log.error("Post mode interval not started: \(error.localizedDescription, privacy: .public)")
+        }
+        if let backup = schedule.backup {
+            do {
+                try ActivityScheduler.startOneOff(PostModeSchedule.backupActivity(for: platform), from: backup.start, to: backup.end)
+                started = true
+            } catch {
+                log.error("Post mode backup not started: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        guard started else { return false }
+        let others = temporaryUnlocks.filter { !($0.platform == platform && $0.reason == .postMode) }
+        saveUnlocks(others + [TemporaryUnlock(platform: platform, reason: .postMode, start: now, end: schedule.end)])
+        applyShields()
+        PostModeNotifications.schedule(for: platform, minutes: minutes, end: schedule.end, now: now)
+        return true
+    }
+
+    /// Ends a post-mode session early. Never needs the PIN.
+    func endPostMode(_ platform: Platform) {
+        ActivityScheduler.stop([PostModeSchedule.activity(for: platform), PostModeSchedule.backupActivity(for: platform)])
+        PostModeNotifications.cancel(for: platform)
+        saveUnlocks(temporaryUnlocks.filter { !($0.platform == platform && $0.reason == .postMode) })
+        applyShields()
     }
 
     /// Coming back to Social Rewind ends every sign-in unlock: the login has been approved or abandoned.

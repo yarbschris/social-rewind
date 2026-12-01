@@ -28,6 +28,7 @@ final class SharedStore {
         static let developer = "developer"
         static let stats = "stats"
         static let browserUsage = "browserUsage"
+        static let postModeUsage = "postModeUsage"
         static let sleep = "sleep"
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
@@ -96,6 +97,12 @@ final class SharedStore {
     var browserUsage: BrowserUsage {
         get { load(Key.browserUsage) ?? BrowserUsage() }
         set { save(newValue, Key.browserUsage) }
+    }
+
+    /// Time spent in post mode per day (finished sessions; the running one is added live).
+    var postModeUsage: BrowserUsage {
+        get { load(Key.postModeUsage) ?? BrowserUsage() }
+        set { save(newValue, Key.postModeUsage) }
     }
 
     // MARK: Screen Time

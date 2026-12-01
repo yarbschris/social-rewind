@@ -50,8 +50,12 @@ The shield can't show a countdown, and an extension may not be able to start a s
 - When post mode is off, during sleep, or on iOS without `openParentalControlsApp`, the secondary button stays "Close". The shield reads the settings to choose its label.
 
 ### Filtered browser limits (in the app, not Screen Time)
-Screen Time can only count Social Rewind's use if the user picks Social Rewind in the app picker, and it can't tell platforms apart. The browser already runs a minute timer (`BrowserController.minuteElapsed`), so time limits and sleep are enforced there:
-- Minutes in the foreground are added to a per-day, per-platform count next to `ViewStats`.
+The roadmap and the extension's comments planned for Screen Time to enforce these, and for sleep mode to shield Social Rewind itself. This plan enforces them in the app instead. That's a design choice, and it changes the earlier intent:
+- Screen Time works on app tokens. We expect it couldn't tell Instagram time in our browser apart from time in the rest of Social Rewind (a device check below).
+- Shielding Social Rewind would also lock its Settings and the PIN screen.
+
+How:
+- Foreground time is measured from timestamps: a visit starts when the browser appears or the app becomes active, and ends when either goes away. The elapsed time is added to a per-day, per-platform count next to `ViewStats`. Counting `BrowserController.minuteElapsed` ticks instead would miss every visit under a minute, so reopening would dodge the limit. The tick only drives the one-minute warning.
 - Opening a platform past its limit, or during sleep, shows a block screen instead of the browser. The deep link and shield handoff land on that screen too.
 - This is friction, not security, like the PIN. Deleting the app undoes it. ADR 0005's note on the device clock applies here too.
 
@@ -86,7 +90,9 @@ Check these on a phone before relying on them, in this order:
   - a `DeviceActivityEvent` usage threshold on the app's own token, which counts minutes used rather than clock time.
 
   If neither works, limits start at 15 minutes.
-- **Midnight.** Windows and sleep schedules that cross midnight start and end on the right days.
+- **Midnight.** Windows and sleep schedules that cross midnight start and end on the right days. A post-mode session started at 23:55 crosses midnight too.
+- **Shield refresh.** The shield's text and secondary-button label change after the settings or the time change, not only when the shield first appears.
+- **Counting Social Rewind with Screen Time.** Whether picking Social Rewind in the app picker could give per-platform time at all. If it could, revisit in-app enforcement.
 - **Activity cap.** How many activities can be monitored at once (reportedly about 20). Windows × weekdays can exceed it, so the editor may need a cap or daily schedules.
 - **Extension reliability.** `intervalDidStart` / `intervalDidEnd` fire while the phone is locked or the app is killed, and the extension can read the App Group and write the shield inside its memory limit.
 - **Secondary button.** It can answer `openParentalControlsApp`, and the handoff intent reaches the app.

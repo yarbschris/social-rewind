@@ -75,6 +75,11 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Returning to Social Rewind doesn't end a session; *Lock it now* does.
 - [ ] A session at 23:55 crosses midnight and still re-locks.
 
+**Tabs**
+- [ ] Home | Stats | Sleep | Settings in the tab bar. Tapping works, and a clear left/right swipe on a tab's main screen moves to the next or previous tab. Vertical scrolling doesn't switch tabs.
+- [ ] Inside Instagram settings (a pushed screen), swiping from the left edge goes back and doesn't switch tabs.
+- [ ] The shield's "Open in Social Rewind" and post mode open over whichever tab is showing.
+
 **Home layout**
 - [ ] Each platform is one block with Open, Settings and Post mode. Settings holds the app lock (picker, lock, unlock times, post mode); there's no separate Locked apps screen.
 - [ ] Post mode while it's off opens the settings; during sleep it's greyed out; during a session it reads "Lock now", with a progress bar and "Post mode · 6 of 15 min used · locks …".

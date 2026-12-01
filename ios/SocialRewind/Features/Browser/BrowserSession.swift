@@ -51,6 +51,11 @@ final class BrowserSession {
         webView?.setAllMediaPlaybackSuspended(true, completionHandler: nil)
     }
 
+    /// Pauses media without closing, e.g. when the daily limit is reached mid-visit.
+    func suspendMedia(_ suspended: Bool) {
+        webView?.setAllMediaPlaybackSuspended(suspended, completionHandler: nil)
+    }
+
     func tearDown() {
         delegate?.stopObserving()
         if let webView {

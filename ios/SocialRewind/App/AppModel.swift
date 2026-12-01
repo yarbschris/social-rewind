@@ -541,8 +541,9 @@ final class AppModel {
     /// Unlocks the native app so a login can be approved there. Starts the Screen Time backstop
     /// first and stays locked if that fails. Callers check the settings PIN first.
     func unlockForSignIn(_ platform: Platform) -> Bool {
-        guard isAppLocked(platform) else { return false }
         let now = Date.now
+        // Sleep mode outranks every unlock, so the app would stay shielded anyway.
+        guard isAppLocked(platform), lockPolicy.sleepInterval(at: now) == nil else { return false }
         let end = now.addingTimeInterval(16 * 60) // Screen Time intervals must be at least 15 minutes long.
         do {
             try ActivityScheduler.startOneOff(ShieldState.signInActivity(for: platform), from: now, to: end)

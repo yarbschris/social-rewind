@@ -124,6 +124,11 @@ final class SharedStore {
         Platform.allCases.first { selection(for: $0)?.applicationTokens.contains(token) == true }
     }
 
+    /// Which platform a shielded website token belongs to.
+    func platform(for webDomain: WebDomainToken) -> Platform? {
+        Platform.allCases.first { selection(for: $0)?.webDomainTokens.contains(webDomain) == true }
+    }
+
     /// Written by the ShieldAction extension right before it asks the system to open the app.
     var shieldHandoff: ShieldHandoff? {
         get { load(Key.shieldHandoff) }

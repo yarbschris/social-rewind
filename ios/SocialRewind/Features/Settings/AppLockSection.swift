@@ -76,6 +76,14 @@ struct AppPickerRow: View {
             } else {
                 Text("No app selected").foregroundStyle(.secondary)
             }
+            if let websites = model.selections[platform]?.webDomainTokens, !websites.isEmpty {
+                ForEach(Array(websites), id: \.self) { token in
+                    Label(token)
+                }
+            } else if model.hasApp(platform), let host = platform.origin.host {
+                Text("Tip: also select \(host.replacingOccurrences(of: "www.", with: "")) under Websites to lock it in Safari.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Button(model.selections[platform] == nil ? "Select \(platform.displayName)" : "Change selection") {
                 draft = model.selections[platform] ?? FamilyActivitySelection()
                 showPicker = true
@@ -91,10 +99,11 @@ struct AppPickerRow: View {
         }
     }
 
-    /// The shield uses app tokens only, so categories or websites alone would lock nothing.
+    /// The app is required: a category or a website alone wouldn't lock it. Websites picked with it
+    /// (instagram.com) are locked in Safari under the same rules.
     static func problem(with selection: FamilyActivitySelection, platform: Platform) -> String? {
         if selection.applicationTokens.isEmpty {
-            return "Select the \(platform.displayName) app itself (not a category or website)."
+            return "Select the \(platform.displayName) app itself (not only a category or website)."
         }
         if selection.applicationTokens.count > 1 {
             return "Select only the \(platform.displayName) app."

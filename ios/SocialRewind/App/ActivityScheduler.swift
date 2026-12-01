@@ -1,5 +1,6 @@
 import DeviceActivity
 import Foundation
+import RewindCore
 
 /// Starts and stops the Screen Time activities whose starts and ends wake the
 /// DeviceActivityMonitor extension, which then re-evaluates the shield (`ShieldState.apply`).
@@ -13,6 +14,30 @@ enum ActivityScheduler {
                                               intervalEnd: calendar.dateComponents(parts, from: end),
                                               repeats: false)
         try DeviceActivityCenter().startMonitoring(DeviceActivityName(name), during: schedule)
+    }
+
+    /// Replaces every monitored activity whose name starts with one of `prefixes` with `activities`.
+    /// Returns the errors from activities that couldn't start (e.g. too many).
+    @discardableResult
+    static func sync(_ activities: [RepeatingActivity], replacing prefixes: [String]) -> [Error] {
+        guard BuildFeatures.screenTime else { return [] }
+        stop(monitored.filter { name in prefixes.contains { name.hasPrefix($0) } })
+        var errors: [Error] = []
+        for activity in activities {
+            let schedule = DeviceActivitySchedule(intervalStart: activity.start, intervalEnd: activity.end, repeats: true)
+            do {
+                try DeviceActivityCenter().startMonitoring(DeviceActivityName(activity.name), during: schedule)
+            } catch {
+                errors.append(error)
+            }
+        }
+        return errors
+    }
+
+    /// Whether the monitored activities with these prefixes are exactly `activities` (by name).
+    static func isInSync(_ activities: [RepeatingActivity], prefixes: [String]) -> Bool {
+        let current = Set(monitored.filter { name in prefixes.contains { name.hasPrefix($0) } })
+        return current == Set(activities.map(\.name))
     }
 
     static func stop(_ names: [String]) {

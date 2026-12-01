@@ -35,6 +35,7 @@ final class SharedStore {
         static func selection(_ p: Platform) -> String { "selection.\(p.rawValue)" }
         static func locked(_ p: Platform) -> String { "locked.\(p.rawValue)" }
         static func username(_ p: Platform) -> String { "username.\(p.rawValue)" }
+        static func screenTime(_ p: Platform) -> String { "screenTime.\(p.rawValue)" }
     }
 
     private let defaults: UserDefaults
@@ -115,6 +116,10 @@ final class SharedStore {
             if let newValue { save(newValue, Key.shieldHandoff) } else { defaults.removeObject(forKey: Key.shieldHandoff) }
         }
     }
+
+    /// Unlock windows (and later post mode) for a platform's native app.
+    func screenTime(for platform: Platform) -> PlatformScreenTime { load(Key.screenTime(platform)) ?? PlatformScreenTime() }
+    func setScreenTime(_ value: PlatformScreenTime, for platform: Platform) { save(value, Key.screenTime(platform)) }
 
     /// Time-limited unlocks of native apps (sign-in). Written by the app only; the extensions read them.
     var temporaryUnlocks: [TemporaryUnlock] {

@@ -17,6 +17,7 @@ enum ShieldState {
     /// The lock policy, from what's saved in the App Group.
     static func policy(from store: SharedStore = SharedStore()) -> LockPolicy {
         LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),
+                   screenTime: Dictionary(uniqueKeysWithValues: Platform.allCases.map { ($0, store.screenTime(for: $0)) }),
                    unlocks: store.temporaryUnlocks)
     }
 

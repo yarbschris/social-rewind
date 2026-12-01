@@ -25,6 +25,12 @@ public enum Loosening {
         func lessOften(_ before: Int, _ after: Int) -> Bool { before > 0 && (after == 0 || after > before) }
         return lessOften(old.everyPosts, new.everyPosts) || lessOften(old.everyMinutes, new.everyMinutes)
     }
+
+    /// Unlock windows loosen when the new set leaves the app unlocked at any minute of the week the
+    /// old set didn't: adding a window, making one longer or adding a weekday.
+    public static func unlockWindows(from old: [WeeklyWindow], to new: [WeeklyWindow]) -> Bool {
+        !WeeklyWindow.minutesOfWeek(new).subtracting(WeeklyWindow.minutesOfWeek(old)).isEmpty
+    }
 }
 
 /// An optional PIN guarding changes that loosen restrictions. It adds friction rather than

@@ -67,8 +67,11 @@ private struct PlatformRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(platform.displayName).font(.title3.weight(.semibold))
                     // An empty Text still takes a line and pushes the name off centre.
-                    if !summary.isEmpty {
-                        Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                    TimelineView(.everyMinute) { context in
+                        let summary = summary(at: context.date)
+                        if !summary.isEmpty {
+                            Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .padding(.vertical, 4)
@@ -80,9 +83,12 @@ private struct PlatformRow: View {
     }
 
     /// Lock state (when this build has Screen Time), then the mode, or in normal mode how many filters are on.
-    private var summary: String {
-        let locked = model.lockedPlatforms.contains(platform) && model.selections[platform] != nil
-        let lockState = BuildFeatures.screenTime ? (locked ? "App locked" : "App not locked") : nil
+    private func summary(at now: Date) -> String {
+        let lockState: String? = if let status = model.lockStatus(for: platform, at: now) {
+            LockCopy.summary(status, now: now)
+        } else {
+            BuildFeatures.screenTime ? "App not locked" : nil
+        }
         return [lockState, modeSummary].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -143,16 +149,34 @@ struct LockedAppsView: View {
                         get: { hasApp && model.lockedPlatforms.contains(platform) },
                         set: { model.setLocked($0, for: platform) }))
                         .disabled(!hasApp)
+                    if hasApp && model.lockedPlatforms.contains(platform) {
+                        NavigationLink {
+                            UnlockWindowsView(platform: platform)
+                        } label: {
+                            LabeledContent("Unlock times", value: unlockTimesSummary(platform))
+                        }
+                    }
                 } header: {
                     Text(platform.displayName)
                 } footer: {
                     if !hasApp {
                         Text("Select the \(platform.displayName) app first. Until then it isn't locked, and you can still open it as usual.")
+                    } else if model.lockedPlatforms.contains(platform) {
+                        Text("Locked all day, except at its unlock times.")
                     }
                 }
             }
         }
         .navigationTitle("Locked apps")
+    }
+
+    private func unlockTimesSummary(_ platform: Platform) -> String {
+        let windows = model.screenTime(for: platform).unlockWindows
+        switch windows.count {
+        case 0: return "None"
+        case 1: return LockCopy.range(windows[0])
+        default: return "\(windows.count) times"
+        }
     }
 }
 

@@ -13,17 +13,22 @@ public struct RepeatingActivity: Equatable, Sendable {
 /// be tested without Screen Time.
 public enum ActivityPlan {
     public static let windowPrefix = "window."
+    public static let sleepPrefix = "sleep"
     /// Prefixes of the activities `repeating` produces. Syncing stops every activity with one of
     /// these before starting the new set.
-    public static let repeatingPrefixes = [windowPrefix]
+    public static let repeatingPrefixes = [windowPrefix, sleepPrefix + "."]
 
     /// Screen Time reportedly monitors about 20 activities at most. Leave room for one-off ones
     /// (sign-in and post mode).
     public static let maxRepeating = 16
 
     /// `platforms`: those with a picked app (others can't be shielded, so need no activities).
-    public static func repeating(screenTime: [Platform: PlatformScreenTime], platforms: Set<Platform>) -> [RepeatingActivity] {
+    public static func repeating(screenTime: [Platform: PlatformScreenTime], sleep: SleepSettings = SleepSettings(),
+                                 platforms: Set<Platform>) -> [RepeatingActivity] {
         var result: [RepeatingActivity] = []
+        if sleep.enabled, sleep.window.isValid, !platforms.isEmpty {
+            result += activities(for: sleep.window, name: sleepPrefix)
+        }
         for platform in Platform.allCases where platforms.contains(platform) {
             let windows = screenTime[platform]?.unlockWindows ?? []
             for (index, window) in windows.enumerated() where window.isValid {

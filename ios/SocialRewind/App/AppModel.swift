@@ -56,6 +56,8 @@ final class AppModel {
     private(set) var temporaryUnlocks: [TemporaryUnlock] = []
     /// Each platform's unlock windows. Change through the setters, which ask for the PIN when loosening.
     private(set) var screenTime: [Platform: PlatformScreenTime] = [:]
+    /// Sleep mode, for every platform. Change through `setSleep`.
+    private(set) var sleep: SleepSettings
     /// Why the last schedule change couldn't be registered with Screen Time, if it couldn't.
     private(set) var scheduleProblem: String?
     @ObservationIgnored private var wasInBackground = false
@@ -85,6 +87,7 @@ final class AppModel {
         settingsPin = store.settingsPin
         stats = store.stats
         browserUsage = store.browserUsage
+        sleep = store.sleep
         lastRuleRefresh = store.lastRuleRefresh
         for platform in Platform.allCases where platform.isAvailable {
             if let pack = RulePackLoader.load(platform) {
@@ -344,7 +347,8 @@ final class AppModel {
 
     func browserAccess(_ platform: Platform, at now: Date = .now) -> BrowserAccess {
         BrowserAccess.evaluate(dailyLimitMinutes: screenTime(for: platform).dailyLimitMinutes,
-                               usedToday: usedToday(platform, at: now), at: now)
+                               usedToday: usedToday(platform, at: now),
+                               sleep: sleep.interval(containing: now, calendar: .current), at: now)
     }
 
     /// Leaving the app stops the clock on any open browser.
@@ -425,7 +429,7 @@ final class AppModel {
     }
 
     var lockPolicy: LockPolicy {
-        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, unlocks: temporaryUnlocks)
+        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, sleep: sleep, unlocks: temporaryUnlocks)
     }
 
     func screenTime(for platform: Platform) -> PlatformScreenTime { screenTime[platform] ?? PlatformScreenTime() }
@@ -472,23 +476,41 @@ final class AppModel {
         }
     }
 
+    /// Turning sleep mode on or lengthening it is free; turning it off, shortening or moving it needs the PIN.
+    func setSleep(_ new: SleepSettings) {
+        let old = sleep
+        guard new != old else { return }
+        guarded(loosens: Loosening.sleep(from: old, to: new), "Turning off or shortening sleep mode needs your settings PIN.",
+                undo: { $0.sleep = old }) { model in
+            model.sleep = new
+            model.store.sleep = new
+            model.syncSchedules()
+            model.applyShields()
+        }
+    }
+
     /// The repeating Screen Time activities the current settings need.
-    private func plannedActivities(screenTime: [Platform: PlatformScreenTime]) -> [RepeatingActivity] {
-        ActivityPlan.repeating(screenTime: screenTime, platforms: Set(Platform.allCases.filter(hasApp)))
+    private func plannedActivities(screenTime: [Platform: PlatformScreenTime], sleep: SleepSettings) -> [RepeatingActivity] {
+        ActivityPlan.repeating(screenTime: screenTime, sleep: sleep, platforms: Set(Platform.allCases.filter(hasApp)))
     }
 
     /// Whether these windows would still fit Screen Time's activity limit.
     func unlockWindowsFit(_ windows: [WeeklyWindow], for platform: Platform) -> Bool {
         var proposed = screenTime
         proposed[platform, default: PlatformScreenTime()].unlockWindows = windows
-        return plannedActivities(screenTime: proposed).count <= ActivityPlan.maxRepeating
+        return plannedActivities(screenTime: proposed, sleep: sleep).count <= ActivityPlan.maxRepeating
+    }
+
+    /// Whether this sleep schedule would still fit Screen Time's activity limit.
+    func sleepFits(_ new: SleepSettings) -> Bool {
+        plannedActivities(screenTime: screenTime, sleep: new).count <= ActivityPlan.maxRepeating
     }
 
     /// Registers the schedules' Screen Time activities. Without `force`, only when what's monitored
     /// doesn't match (on launch).
     func syncSchedules(force: Bool = true) {
         guard BuildFeatures.screenTime else { return }
-        let planned = plannedActivities(screenTime: screenTime)
+        let planned = plannedActivities(screenTime: screenTime, sleep: sleep)
         if !force, ActivityScheduler.isInSync(planned, prefixes: ActivityPlan.repeatingPrefixes) { return }
         let errors = ActivityScheduler.sync(planned, replacing: ActivityPlan.repeatingPrefixes)
         if let error = errors.first {

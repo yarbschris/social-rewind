@@ -38,15 +38,18 @@ public enum BrowserAccess: Equatable, Sendable {
     case open(remaining: TimeInterval?)
     /// The daily limit is used up until `until` (the next midnight).
     case limitReached(until: Date)
+    /// Sleep mode, until `until`.
+    case sleep(until: Date)
 
     public var isOpen: Bool {
         if case .open = self { return true }
         return false
     }
 
-    /// `usedToday` includes the visit in progress.
-    public static func evaluate(dailyLimitMinutes: Int, usedToday: TimeInterval, at now: Date,
-                                calendar: Calendar = .current) -> BrowserAccess {
+    /// `usedToday` includes the visit in progress. `sleep` is the sleep period in force, if any.
+    public static func evaluate(dailyLimitMinutes: Int, usedToday: TimeInterval, sleep: DateInterval? = nil,
+                                at now: Date, calendar: Calendar = .current) -> BrowserAccess {
+        if let sleep { return .sleep(until: sleep.end) }
         guard dailyLimitMinutes > 0 else { return .open(remaining: nil) }
         let remaining = TimeInterval(dailyLimitMinutes * 60) - usedToday
         if remaining > 0 { return .open(remaining: remaining) }

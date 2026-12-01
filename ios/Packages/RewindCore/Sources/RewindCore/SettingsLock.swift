@@ -26,6 +26,12 @@ public enum Loosening {
         return lessOften(old.everyPosts, new.everyPosts) || lessOften(old.everyMinutes, new.everyMinutes)
     }
 
+    /// Sleep mode loosens when it stops covering any minute of the week it used to: turning it off,
+    /// shortening it, dropping a day or moving it.
+    public static func sleep(from old: SleepSettings, to new: SleepSettings) -> Bool {
+        !old.minutesOfWeek.subtracting(new.minutesOfWeek).isEmpty
+    }
+
     /// Removing the daily limit, or raising it. Adding or lowering one doesn't.
     public static func dailyLimit(from old: Int, to new: Int) -> Bool {
         old > 0 && (new <= 0 || new > old)

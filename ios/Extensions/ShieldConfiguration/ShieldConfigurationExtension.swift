@@ -18,11 +18,15 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     }
 
     override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
-        make(appName: webDomain.domain)
+        make(appName: webDomain.domain, platform: platform(of: webDomain))
     }
 
     override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration {
-        make(appName: webDomain.domain)
+        make(appName: webDomain.domain, platform: platform(of: webDomain))
+    }
+
+    private func platform(of webDomain: WebDomain) -> Platform? {
+        webDomain.token.flatMap { SharedStore().platform(for: $0) }
     }
 
     /// Fixed colours, not dynamic ones: inside the shield, .label and .systemBackground resolved to

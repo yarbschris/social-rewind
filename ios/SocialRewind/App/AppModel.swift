@@ -12,7 +12,6 @@ private let log = Logger(subsystem: "app.socialrewind", category: "AppModel")
 @Observable
 final class AppModel {
     @ObservationIgnored private let store = SharedStore()
-    @ObservationIgnored private let shields = ShieldManager()
 
     private(set) var rulePacks: [Platform: LoadedRulePack] = [:]
     private(set) var settings: [Platform: PlatformSettings] = [:]
@@ -44,10 +43,11 @@ final class AppModel {
     /// end without them.
     private(set) var notificationsAllowed: Bool?
 
-    /// Native apps unlocked so the user can approve a login there (Instagram's two-factor). They
-    /// lock again when Social Rewind comes back from the background, or when a 16-minute Screen
-    /// Time window ends, whichever is first.
-    private(set) var signInUnlocks: Set<Platform> = []
+    /// Time-limited unlocks of native apps, mirrored from the App Group (`LockPolicy`).
+    /// A sign-in unlock lets the user approve a login in the native app (Instagram's two-factor).
+    /// It ends when Social Rewind comes back to the foreground, or when its 16-minute Screen Time
+    /// backstop ends, whichever is first.
+    private(set) var temporaryUnlocks: [TemporaryUnlock] = []
     @ObservationIgnored private var wasInBackground = false
 
     var onboardingComplete: Bool {
@@ -86,6 +86,7 @@ final class AppModel {
             selections[platform] = store.selection(for: platform)
             if store.isLocked(platform) { lockedPlatforms.insert(platform) }
         }
+        temporaryUnlocks = LockPolicy.pruned(store.temporaryUnlocks, at: .now)
         applyDuePinReset()
     }
 
@@ -345,16 +346,41 @@ final class AppModel {
         }
     }
 
+    /// Writes the shield from the saved state (`ShieldState.apply`), after dropping ended unlocks.
     func applyShields() {
-        let active = selections.filter { lockedPlatforms.contains($0.key) && !signInUnlocks.contains($0.key) }.map(\.value)
-        shields.apply(active)
+        refreshShields()
         Task { await refreshNotificationPermission() }
     }
 
-    /// Whether the platform's native app is locked right now (picked, locked, not unlocked for a sign-in).
-    func isAppLocked(_ platform: Platform) -> Bool {
-        BuildFeatures.screenTime && lockedPlatforms.contains(platform) && !signInUnlocks.contains(platform)
-            && !(selections[platform]?.applicationTokens.isEmpty ?? true)
+    private func refreshShields(at now: Date = .now) {
+        let live = LockPolicy.pruned(temporaryUnlocks, at: now)
+        if live != temporaryUnlocks { saveUnlocks(live) }
+        guard BuildFeatures.screenTime else { return }
+        ShieldState.apply(from: store, at: now)
+    }
+
+    private func saveUnlocks(_ unlocks: [TemporaryUnlock]) {
+        temporaryUnlocks = unlocks
+        store.temporaryUnlocks = unlocks
+    }
+
+    var lockPolicy: LockPolicy { LockPolicy(lockedPlatforms: lockedPlatforms, unlocks: temporaryUnlocks) }
+
+    /// Whether the platform's native app is picked at all.
+    func hasApp(_ platform: Platform) -> Bool { !(selections[platform]?.applicationTokens.isEmpty ?? true) }
+
+    /// The platform's lock state right now, or nil when this build or selection can't lock it.
+    func lockStatus(for platform: Platform, at now: Date = .now) -> LockStatus? {
+        guard BuildFeatures.screenTime, hasApp(platform) else { return nil }
+        return lockPolicy.status(for: platform, at: now)
+    }
+
+    /// Whether the platform's native app is shielded right now.
+    func isAppLocked(_ platform: Platform) -> Bool { lockStatus(for: platform)?.isLocked == true }
+
+    /// Platforms unlocked right now so a login can be approved in their app.
+    var signInUnlocks: Set<Platform> {
+        Set(temporaryUnlocks.filter { $0.reason == .signIn && $0.isActive(at: .now) }.map(\.platform))
     }
 
     /// Unlocks the native app so a login can be approved there. Starts the Screen Time backstop
@@ -362,21 +388,30 @@ final class AppModel {
     func unlockForSignIn(_ platform: Platform) -> Bool {
         guard isAppLocked(platform) else { return false }
         let now = Date.now
-        let calendar = Calendar.current
-        let parts: Set<Calendar.Component> = [.hour, .minute, .second]
-        // Screen Time intervals must be at least 15 minutes long.
-        let schedule = DeviceActivitySchedule(intervalStart: calendar.dateComponents(parts, from: now),
-                                              intervalEnd: calendar.dateComponents(parts, from: now.addingTimeInterval(16 * 60)),
-                                              repeats: false)
+        let end = now.addingTimeInterval(16 * 60) // Screen Time intervals must be at least 15 minutes long.
         do {
-            try DeviceActivityCenter().startMonitoring(DeviceActivityName(ShieldState.signInActivity(for: platform)), during: schedule)
+            try ActivityScheduler.startOneOff(ShieldState.signInActivity(for: platform), from: now, to: end)
         } catch {
             log.error("Sign-in unlock not started: \(error.localizedDescription, privacy: .public)")
             return false
         }
-        signInUnlocks.insert(platform)
+        saveUnlocks(temporaryUnlocks + [TemporaryUnlock(platform: platform, reason: .signIn, start: now, end: end)])
         applyShields()
         return true
+    }
+
+    /// Coming back to Social Rewind ends every sign-in unlock: the login has been approved or abandoned.
+    private func endSignInUnlocks() {
+        let ending = temporaryUnlocks.filter { $0.reason == .signIn }
+        guard !ending.isEmpty else { return }
+        ActivityScheduler.stop(ending.map { ShieldState.signInActivity(for: $0.platform) })
+        saveUnlocks(temporaryUnlocks.filter { $0.reason != .signIn })
+    }
+
+    /// A cold launch: the user is back in Social Rewind.
+    func appLaunched() {
+        endSignInUnlocks()
+        refreshShields()
     }
 
     func appDidEnterBackground() {
@@ -384,23 +419,22 @@ final class AppModel {
         lockSettings()
     }
 
-    /// Coming back from the background ends any sign-in unlock: the login has been approved or abandoned.
+    /// Re-evaluates the shield on every return (an unlock may have ended while away). Coming back
+    /// from the background also ends any sign-in unlock.
     func appDidBecomeActive() {
         applyDuePinReset()
         consumeShieldHandoff()
         Task { await refreshNotificationPermission() }
-        guard wasInBackground else { return }
-        wasInBackground = false
-        guard !signInUnlocks.isEmpty else { return }
-        let names = signInUnlocks.map { DeviceActivityName(ShieldState.signInActivity(for: $0)) }
-        DeviceActivityCenter().stopMonitoring(names)
-        signInUnlocks = []
-        applyShields()
+        if wasInBackground {
+            wasInBackground = false
+            endSignInUnlocks()
+        }
+        refreshShields()
     }
 
     /// At least one platform's native app is actually shielded.
     var hasActiveLocks: Bool {
-        BuildFeatures.screenTime && lockedPlatforms.contains { !(selections[$0]?.applicationTokens.isEmpty ?? true) }
+        BuildFeatures.screenTime && lockedPlatforms.contains { hasApp($0) }
     }
 
     /// Asks for notification permission once an app is locked, if it was never asked (e.g. after

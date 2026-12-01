@@ -59,7 +59,8 @@ struct RootView: View {
             }
         }
         .task {
-            // A cold launch by the shield: scenePhase starts out active, so onChange doesn't fire.
+            // A cold launch: scenePhase starts out active, so onChange doesn't fire.
+            model.appLaunched()
             model.consumeShieldHandoff()
             await model.refreshNotificationPermission()
         }

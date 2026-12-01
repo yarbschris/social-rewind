@@ -27,7 +27,7 @@
 - `ManagedSettingsStore().shield.applications` holds every token of a platform the user has locked.
 - **ShieldConfiguration** extension: a custom shield screen ("Open with Social Rewind").
 - **ShieldAction** extension: where iOS supports it, the primary button answers `openParentalControlsApp`, which opens our app directly. A `ShieldHandoff` in the App Group tells the app which platform. On iOS versions without that response, it posts a local notification that deep-links to `socialrewind://open/<platform>` instead. See [ADR 0009](decisions/0009-shield-opens-the-app.md). *(Spike 0.4 verifies this.)*
-- **DeviceActivityMonitor**: reserved for sleep mode and time limits.
+- **DeviceActivityMonitor**: wakes at the start and end of each Social Rewind activity and re-evaluates the shield. `LockPolicy` (RewindCore) is the only thing that decides what's shielded, and `ShieldState.apply` the only thing that writes it, for both the app and the extension ([ADR 0010](decisions/0010-one-lock-policy.md)).
 - **App Shortcuts** (in the app target, not an extension): `OpenPlatformIntent` opens the same deep link, so users can put a platform on the Home Screen through the Shortcuts app or open it with Siri. Notifications and intents both go through `DeepLinkRouter`. See [ADR 0007](decisions/0007-home-screen-shortcuts-via-app-intents.md).
 
 ## Filter engine (`engine/`)

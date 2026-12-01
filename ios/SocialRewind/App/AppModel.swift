@@ -48,6 +48,10 @@ final class AppModel {
     /// It ends when Social Rewind comes back to the foreground, or when its 16-minute Screen Time
     /// backstop ends, whichever is first.
     private(set) var temporaryUnlocks: [TemporaryUnlock] = []
+    /// Each platform's unlock windows. Change through the setters, which ask for the PIN when loosening.
+    private(set) var screenTime: [Platform: PlatformScreenTime] = [:]
+    /// Why the last schedule change couldn't be registered with Screen Time, if it couldn't.
+    private(set) var scheduleProblem: String?
     @ObservationIgnored private var wasInBackground = false
 
     var onboardingComplete: Bool {
@@ -85,6 +89,7 @@ final class AppModel {
             usernames[platform] = store.username(for: platform)
             selections[platform] = store.selection(for: platform)
             if store.isLocked(platform) { lockedPlatforms.insert(platform) }
+            screenTime[platform] = store.screenTime(for: platform)
         }
         temporaryUnlocks = LockPolicy.pruned(store.temporaryUnlocks, at: .now)
         applyDuePinReset()
@@ -332,6 +337,7 @@ final class AppModel {
                 undo: { $0.selections[platform] = old }) { model in
             model.selections[platform] = selection
             model.store.setSelection(selection, for: platform)
+            model.syncSchedules()
             model.applyShields()
         }
     }
@@ -364,7 +370,62 @@ final class AppModel {
         store.temporaryUnlocks = unlocks
     }
 
-    var lockPolicy: LockPolicy { LockPolicy(lockedPlatforms: lockedPlatforms, unlocks: temporaryUnlocks) }
+    var lockPolicy: LockPolicy {
+        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, unlocks: temporaryUnlocks)
+    }
+
+    func screenTime(for platform: Platform) -> PlatformScreenTime { screenTime[platform] ?? PlatformScreenTime() }
+
+    /// Saves a platform's Screen Time settings, asking for the PIN first when `loosens`.
+    private func updateScreenTime(for platform: Platform, loosens: Bool, _ reason: String,
+                                  _ mutate: (inout PlatformScreenTime) -> Void) {
+        let old = screenTime(for: platform)
+        var new = old
+        mutate(&new)
+        guard new != old else { return }
+        guarded(loosens: loosens, reason, undo: { $0.screenTime[platform] = old }) { model in
+            model.screenTime[platform] = new
+            model.store.setScreenTime(new, for: platform)
+            model.syncSchedules()
+            model.applyShields()
+        }
+    }
+
+    /// Adding a window, or making one longer, needs the PIN; removing or shortening one doesn't.
+    func setUnlockWindows(_ windows: [WeeklyWindow], for platform: Platform) {
+        let old = screenTime(for: platform).unlockWindows
+        updateScreenTime(for: platform, loosens: Loosening.unlockWindows(from: old, to: windows),
+                         "Adding unlock time for \(platform.displayName) needs your settings PIN.") {
+            $0.unlockWindows = windows
+        }
+    }
+
+    /// The repeating Screen Time activities the current settings need.
+    private func plannedActivities(screenTime: [Platform: PlatformScreenTime]) -> [RepeatingActivity] {
+        ActivityPlan.repeating(screenTime: screenTime, platforms: Set(Platform.allCases.filter(hasApp)))
+    }
+
+    /// Whether these windows would still fit Screen Time's activity limit.
+    func unlockWindowsFit(_ windows: [WeeklyWindow], for platform: Platform) -> Bool {
+        var proposed = screenTime
+        proposed[platform, default: PlatformScreenTime()].unlockWindows = windows
+        return plannedActivities(screenTime: proposed).count <= ActivityPlan.maxRepeating
+    }
+
+    /// Registers the schedules' Screen Time activities. Without `force`, only when what's monitored
+    /// doesn't match (on launch).
+    func syncSchedules(force: Bool = true) {
+        guard BuildFeatures.screenTime else { return }
+        let planned = plannedActivities(screenTime: screenTime)
+        if !force, ActivityScheduler.isInSync(planned, prefixes: ActivityPlan.repeatingPrefixes) { return }
+        let errors = ActivityScheduler.sync(planned, replacing: ActivityPlan.repeatingPrefixes)
+        if let error = errors.first {
+            log.error("Schedules not registered: \(error.localizedDescription, privacy: .public)")
+            scheduleProblem = "Screen Time didn't accept every schedule (\(error.localizedDescription)). Try fewer unlock times."
+        } else {
+            scheduleProblem = nil
+        }
+    }
 
     /// Whether the platform's native app is picked at all.
     func hasApp(_ platform: Platform) -> Bool { !(selections[platform]?.applicationTokens.isEmpty ?? true) }
@@ -411,6 +472,7 @@ final class AppModel {
     /// A cold launch: the user is back in Social Rewind.
     func appLaunched() {
         endSignInUnlocks()
+        syncSchedules(force: false)
         refreshShields()
     }
 

@@ -28,8 +28,10 @@ public struct LockStatus: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
         /// Unlocked: the user hasn't locked this platform's app.
         case lockOff
-        /// Locked: nothing unlocks it right now.
+        /// Locked: nothing unlocks it right now. `until` is the next unlock window's start, if any.
         case locked
+        /// Unlocked by one of the user's unlock windows.
+        case unlockWindow
         /// Unlocked for a while (sign-in).
         case temporary(TemporaryUnlock.Reason)
     }
@@ -52,11 +54,16 @@ public struct LockStatus: Equatable, Sendable {
 public struct LockPolicy: Sendable {
     /// Platforms the user has switched "Lock the app" on for.
     public var lockedPlatforms: Set<Platform>
+    public var screenTime: [Platform: PlatformScreenTime]
     public var unlocks: [TemporaryUnlock]
     public var calendar: Calendar
 
-    public init(lockedPlatforms: Set<Platform>, unlocks: [TemporaryUnlock] = [], calendar: Calendar = .current) {
+    public init(lockedPlatforms: Set<Platform>,
+                screenTime: [Platform: PlatformScreenTime] = [:],
+                unlocks: [TemporaryUnlock] = [],
+                calendar: Calendar = .current) {
         self.lockedPlatforms = lockedPlatforms
+        self.screenTime = screenTime
         self.unlocks = unlocks
         self.calendar = calendar
     }
@@ -66,7 +73,25 @@ public struct LockPolicy: Sendable {
         if let unlock = activeUnlock(for: platform, at: now) {
             return LockStatus(isLocked: false, reason: .temporary(unlock.reason), until: unlock.end)
         }
-        return LockStatus(isLocked: true, reason: .locked)
+        let windows = screenTime[platform]?.unlockWindows ?? []
+        if let end = windowEnd(windows, at: now) {
+            return LockStatus(isLocked: false, reason: .unlockWindow, until: end)
+        }
+        let next = windows.compactMap { $0.nextStart(after: now, calendar: calendar) }.min()
+        return LockStatus(isLocked: true, reason: .locked, until: next)
+    }
+
+    /// When the unlock windows containing `now` end. Overlapping or back-to-back windows count as one.
+    func windowEnd(_ windows: [WeeklyWindow], at now: Date) -> Date? {
+        guard var end = windows.compactMap({ $0.interval(containing: now, calendar: calendar)?.end }).max() else { return nil }
+        // Follow windows that start exactly as (or before) the current one ends. Bounded: a week of
+        // back-to-back windows can't chain more than a few times per window.
+        for _ in 0..<(windows.count * 8) {
+            guard let later = windows.compactMap({ $0.interval(containing: end, calendar: calendar)?.end }).max(),
+                  later > end else { break }
+            end = later
+        }
+        return end
     }
 
     /// The temporary unlock in force, if any. With several, the one that lasts longest.

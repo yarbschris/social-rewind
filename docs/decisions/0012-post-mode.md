@@ -16,11 +16,11 @@ Some things only work in the real app: posting, editing a post, full Reels. Turn
 - **Coming back to Social Rewind doesn't end a session**, unlike the sign-in unlock.
 - **Re-locking:**
   - A one-off Screen Time interval ends exactly when the session does.
-  - Intervals must last 15 minutes, so for shorter sessions that interval starts in the past, with a backup interval that runs from now for 15 minutes (`PostModeSchedule`).
+  - Intervals must last 15 minutes. Every one lasts 16, for a minute of margin, so for sessions under 16 minutes (including the default 15) that interval starts in the past, with a backup interval that runs from now for 16 minutes (`PostModeSchedule`).
   - If neither interval starts, the app stays locked.
 - **Notifications:** the app schedules "1 minute left" and "locked again" notifications itself when the session starts, and cancels them if it ends early.
 
 ## Consequences
-- **Unverified:** that Screen Time accepts a start in the past. If it doesn't, sessions under 15 minutes still end at 15 minutes through the backup interval, or as soon as Social Rewind next runs. The device checklist covers it.
+- **Unverified:** that Screen Time accepts a start in the past. If it doesn't, sessions under 16 minutes still end at 16 minutes through the backup interval, or as soon as Social Rewind next runs. The device checklist covers it.
 - There's no daily cap or cooldown for now (decided 2026-12-01). The countdown is the friction. Revisit after testing.
 - Post-mode time doesn't count toward the filtered browser's daily limit.

@@ -52,17 +52,18 @@ public struct PostModeSettings: Codable, Sendable, Equatable {
 
 /// How post mode's Screen Time activities are laid out.
 ///
-/// Screen Time intervals must last at least 15 minutes. For a shorter session the main interval
-/// starts in the past so it still lasts 15 minutes and ends on time. UNVERIFIED on a device: that
-/// Screen Time accepts a start in the past. So a second interval, from now for 15 minutes, re-locks
-/// the app at the latest then, whichever way the first one is read.
+/// Screen Time intervals must last at least 15 minutes. Every interval here lasts 16, a minute of
+/// margin, as the sign-in unlock's does. For a shorter session the main interval starts in the past
+/// so it still lasts 16 minutes and ends on time. UNVERIFIED on a device: that Screen Time accepts
+/// a start in the past. So a second interval, from now for 16 minutes, re-locks the app at the
+/// latest then, whichever way the first one is read.
 public struct PostModeSchedule: Equatable, Sendable {
-    public static let minimumInterval: TimeInterval = 15 * 60
+    public static let minimumInterval: TimeInterval = 16 * 60
 
     public var end: Date
     /// The interval that ends exactly at `end`.
     public var main: DateInterval
-    /// A 15-minute interval from now, for sessions shorter than that. nil otherwise.
+    /// A 16-minute interval from now, for sessions shorter than that. nil otherwise.
     public var backup: DateInterval?
 
     public init(start now: Date, minutes: Int) {

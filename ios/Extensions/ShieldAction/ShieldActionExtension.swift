@@ -19,12 +19,25 @@ final class ShieldActionExtension: ShieldActionDelegate {
     override func handle(action: ShieldAction,
                          for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
+        let store = SharedStore()
+        handle(action, platform: store.platform(for: application), store: store, completionHandler: completionHandler)
+    }
+
+    /// A picked website (instagram.com in Safari) gets the same buttons as the app.
+    override func handle(action: ShieldAction,
+                         for webDomain: WebDomainToken,
+                         completionHandler: @escaping (ShieldActionResponse) -> Void) {
+        let store = SharedStore()
+        handle(action, platform: store.platform(for: webDomain), store: store, completionHandler: completionHandler)
+    }
+
+    /// `platform` is nil when the token isn't in any saved selection: the primary button still opens the app.
+    private func handle(_ action: ShieldAction, platform: Platform?, store: SharedStore,
+                        completionHandler: @escaping (ShieldActionResponse) -> Void) {
         switch action {
         case .primaryButtonPressed:
-            // nil if the token isn't in any saved selection; still open the app.
-            let platform = SharedStore().platform(for: application)
             if let open = ShieldState.openAppResponse {
-                SharedStore().shieldHandoff = ShieldHandoff(platform: platform)
+                store.shieldHandoff = ShieldHandoff(platform: platform)
                 completionHandler(open)
                 return
             }
@@ -35,8 +48,7 @@ final class ShieldActionExtension: ShieldActionDelegate {
                 done(.close)
             }
         case .secondaryButtonPressed:
-            let store = SharedStore()
-            if let platform = store.platform(for: application), let open = ShieldState.openAppResponse,
+            if let platform, let open = ShieldState.openAppResponse,
                ShieldState.policy(from: store).canStartPostMode(for: platform, at: .now) {
                 store.shieldHandoff = ShieldHandoff(platform: platform, intent: .postMode)
                 completionHandler(open)
@@ -46,12 +58,6 @@ final class ShieldActionExtension: ShieldActionDelegate {
         @unknown default:
             completionHandler(.close)
         }
-    }
-
-    override func handle(action: ShieldAction,
-                         for webDomain: WebDomainToken,
-                         completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        completionHandler(.close)
     }
 
     override func handle(action: ShieldAction,

@@ -7,7 +7,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started · ❓ needs a decision 
 - ❓ 0.2 Instagram mobile web in `WKWebView`: login persists across launches; feed, DMs, stories and saved posts all work.
 - ❓ 0.3 Network filter: confirm feed data comes through `fetch`/XHR JSON we can rewrite, and record the real response shapes (scrubbed) in `docs/spikes/instagram-network.md`. Also check whether the first feed page arrives server-rendered in the HTML.
 - ✅ 0.4 Shield → app handoff: `openParentalControlsApp` opens the app on the right platform, confirmed on device (ADR 0009). Unverified fallback: the notification → `socialrewind://` deep link on iOS versions without that response.
-- ❓ 0.5 Does `shield.webDomains` / the web content filter for instagram.com (which would stop Safari bypass) also block our own `WKWebView`?
+- ✅ 0.5 Blocking instagram.com (picked under Websites in the app picker) blocks it in Safari but not in Social Rewind's own `WKWebView` (2026-12-01, ADR 0015). Other browsers still open it. The system-wide web content filter (`webContent.blockedByFilter`) wasn't tried.
 - ❓ 0.6 Which Instagram features appear on mobile web at all: reposts, AI info labels, story ads.
 - ❓ 0.7 Home Screen shortcut (ADR 0007): the settings steps work, and the shortcut opens the filtered view directly. Also try a "When Instagram is opened" personal automation as a way around the notification step.
 
@@ -45,10 +45,9 @@ Sleep mode, time limits (DeviceActivity), weekly on-device stats.
 
 Idea: **Threads support** (threads.com) as its own platform, instead of only hiding Instagram's link to it.
 
-**Block the platforms' websites in Safari** (decided; needs a device). Links to other sites open in Safari, and you can open Safari yourself, so instagram.com must be blocked there too. Plan: when a platform is locked, also block its web domains through Screen Time.
-- First, on a device: check that the block doesn't also hit Social Rewind's own web view, since Screen Time's web filter may apply to all WebKit views. Try both `ManagedSettingsStore.webContent.blockedByFilter = .specific([WebDomain(domain:)])` and `shield.webDomains` (tokens from the picker), and keep whichever blocks Safari but not our app.
-- If neither spares our web view, fall back to an in-app browser for external links that refuses the platforms' hosts (about a day of work), and accept that typing the URL into Safari isn't covered.
-- An in-app browser is a convenience on top of this, not a requirement, once Safari is blocked.
+**Block the platforms' websites in Safari** (🚧 built, ADR 0015). Websites picked with the app (instagram.com) are shielded under the same rules as the app. That covers unlock times, post mode and sleep mode. On device this blocks Safari and leaves Social Rewind's own web view alone.
+- **Other browsers aren't covered, on purpose for now.** Someone regulating their own use could as easily delete Social Rewind as install another browser. Revisit with family mode.
+- An in-app browser for external links stays optional.
 
 Idea (low demand, maybe): a **text-only mode** that hides images and video.
 
@@ -59,3 +58,7 @@ Idea: **family mode**. A parent installs Social Rewind, pairs it with their chil
 - **Transport:** CloudKit sharing (`CKShare`) between the parent's and the child's Apple Accounts. The child's copy subscribes and applies the settings, filters, limits and shields itself, because a parent's device can't shield apps on another phone directly. The data sits in Apple's iCloud, never on a server of ours.
 - **Constraint change:** this is new network traffic. CLAUDE.md allows only the platforms' hosts and the opt-in rule refresh, so family mode needs an explicit decision (an ADR), has to stay opt-in, and must sync settings only, never what the child views.
 - **Low-tech version today:** a parent sets the settings PIN on the child's phone.
+- **Other browsers:** a website block only covers Safari, so a child could open instagram.com in Chrome or another browser. Family mode has to close that gap. Options:
+  - the system-wide web content filter (`webContent.blockedByFilter`), first checking that it spares Social Rewind's own web view;
+  - locking other browser apps;
+  - Screen Time's own rule against installing apps.

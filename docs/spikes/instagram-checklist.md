@@ -80,6 +80,12 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Post mode while it's off opens the settings; during sleep it's greyed out; during a session it reads "Lock now", with a progress bar and "Post mode · 6 of 15 min used · locks …".
 - [ ] "Post mode used today" (settings) and Stats add up finished and running sessions, including one ended early.
 
+**Websites in Safari (ADR 0015)**
+- [ ] With instagram.com picked under Websites, Safari shows the Social Rewind shield, and its primary button opens Instagram in Social Rewind.
+- [ ] Instagram in Social Rewind still loads.
+- [ ] instagram.com in Safari opens during an unlock time and during post mode, and is blocked again after; sleep mode blocks it.
+- [ ] Removing instagram.com from the selection unblocks Safari.
+
 **Daily limits (ADR 0013)**
 - [ ] The minute warning, then *Daily limit reached*; reopening stays blocked; media stops. It opens again after midnight.
 - [ ] Time keeps counting across quick close/reopen cycles (Stats shows the minutes).

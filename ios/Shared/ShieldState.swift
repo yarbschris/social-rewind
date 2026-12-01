@@ -1,8 +1,9 @@
+import Foundation
 import FamilyControls
 import ManagedSettings
 import RewindCore
 
-/// Shield state that both the app and the DeviceActivityMonitor extension need.
+/// Shield state that both the app and the Screen Time extensions need.
 enum ShieldState {
     /// The named ManagedSettingsStore holding Social Rewind's shields. A computed property:
     /// ManagedSettingsStore.Name isn't Sendable, so it can't be a static let under Swift 6.
@@ -13,13 +14,23 @@ enum ShieldState {
 
     static func signInActivity(for platform: Platform) -> String { signInActivityPrefix + platform.rawValue }
 
-    /// Shields every platform the user has locked, from what's saved in the App Group. Used by the
-    /// extension when a sign-in unlock runs out without the user coming back to Social Rewind.
-    static func reapplyAll(from store: SharedStore = SharedStore()) {
+    /// The lock policy, from what's saved in the App Group.
+    static func policy(from store: SharedStore = SharedStore()) -> LockPolicy {
+        LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),
+                   unlocks: store.temporaryUnlocks)
+    }
+
+    /// The only function that writes the shield. The app calls it after every change and when it
+    /// becomes active; the DeviceActivityMonitor extension calls it on every interval start and end,
+    /// whichever activity fired. Both read the same saved state, so they always agree.
+    static func apply(from store: SharedStore = SharedStore(), at now: Date = .now) {
+        let policy = policy(from: store)
         var tokens = Set<ApplicationToken>()
-        for platform in Platform.allCases where store.isLocked(platform) {
+        for platform in Platform.allCases where policy.status(for: platform, at: now).isLocked {
             tokens.formUnion(store.selection(for: platform)?.applicationTokens ?? [])
         }
         ManagedSettingsStore(named: storeName).shield.applications = tokens.isEmpty ? nil : tokens
+        // TODO(spike 0.5): also shield the platform's web domains in Safari, once we've
+        // confirmed that doesn't block our own WKWebView.
     }
 }

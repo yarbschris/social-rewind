@@ -1,0 +1,81 @@
+import Foundation
+
+/// A time-limited unlock of one platform's native app. Saved in the App Group with its end date,
+/// so the Screen Time extension sees it too and both sides agree on what's shielded.
+public struct TemporaryUnlock: Codable, Sendable, Equatable {
+    public enum Reason: String, Codable, Sendable {
+        /// "Unlock to approve" a login in the native app. Ends when the user comes back to Social Rewind.
+        case signIn
+    }
+
+    public var platform: Platform
+    public var reason: Reason
+    public var start: Date
+    public var end: Date
+
+    public init(platform: Platform, reason: Reason, start: Date, end: Date) {
+        self.platform = platform
+        self.reason = reason
+        self.start = start
+        self.end = end
+    }
+
+    public func isActive(at now: Date) -> Bool { start <= now && now < end }
+}
+
+/// Whether a platform's native app should be shielded at a moment, and why.
+public struct LockStatus: Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        /// Unlocked: the user hasn't locked this platform's app.
+        case lockOff
+        /// Locked: nothing unlocks it right now.
+        case locked
+        /// Unlocked for a while (sign-in).
+        case temporary(TemporaryUnlock.Reason)
+    }
+
+    public var isLocked: Bool
+    public var reason: Reason
+    /// When this state ends, if it's known to end.
+    public var until: Date?
+
+    public init(isLocked: Bool, reason: Reason, until: Date? = nil) {
+        self.isLocked = isLocked
+        self.reason = reason
+        self.until = until
+    }
+}
+
+/// The one place that decides whether a platform's native app is shielded. The app and the
+/// DeviceActivityMonitor extension both evaluate it from what's saved in the App Group, so a
+/// re-shield from either side can never undo an unlock the other side knows about.
+public struct LockPolicy: Sendable {
+    /// Platforms the user has switched "Lock the app" on for.
+    public var lockedPlatforms: Set<Platform>
+    public var unlocks: [TemporaryUnlock]
+    public var calendar: Calendar
+
+    public init(lockedPlatforms: Set<Platform>, unlocks: [TemporaryUnlock] = [], calendar: Calendar = .current) {
+        self.lockedPlatforms = lockedPlatforms
+        self.unlocks = unlocks
+        self.calendar = calendar
+    }
+
+    public func status(for platform: Platform, at now: Date) -> LockStatus {
+        guard lockedPlatforms.contains(platform) else { return LockStatus(isLocked: false, reason: .lockOff) }
+        if let unlock = activeUnlock(for: platform, at: now) {
+            return LockStatus(isLocked: false, reason: .temporary(unlock.reason), until: unlock.end)
+        }
+        return LockStatus(isLocked: true, reason: .locked)
+    }
+
+    /// The temporary unlock in force, if any. With several, the one that lasts longest.
+    public func activeUnlock(for platform: Platform, at now: Date) -> TemporaryUnlock? {
+        unlocks.filter { $0.platform == platform && $0.isActive(at: now) }.max { $0.end < $1.end }
+    }
+
+    /// Drops unlocks that have ended.
+    public static func pruned(_ unlocks: [TemporaryUnlock], at now: Date) -> [TemporaryUnlock] {
+        unlocks.filter { $0.end > now }
+    }
+}

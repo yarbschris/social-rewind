@@ -30,6 +30,7 @@ final class SharedStore {
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
         static let shieldHandoff = "shieldHandoff"
+        static let temporaryUnlocks = "temporaryUnlocks"
         static func settings(_ p: Platform) -> String { "settings.\(p.rawValue)" }
         static func selection(_ p: Platform) -> String { "selection.\(p.rawValue)" }
         static func locked(_ p: Platform) -> String { "locked.\(p.rawValue)" }
@@ -113,6 +114,12 @@ final class SharedStore {
         set {
             if let newValue { save(newValue, Key.shieldHandoff) } else { defaults.removeObject(forKey: Key.shieldHandoff) }
         }
+    }
+
+    /// Time-limited unlocks of native apps (sign-in). Written by the app only; the extensions read them.
+    var temporaryUnlocks: [TemporaryUnlock] {
+        get { load(Key.temporaryUnlocks) ?? [] }
+        set { save(newValue, Key.temporaryUnlocks) }
     }
 
     // MARK: Coding

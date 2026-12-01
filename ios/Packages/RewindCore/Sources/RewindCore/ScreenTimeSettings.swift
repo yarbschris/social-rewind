@@ -10,10 +10,18 @@ public struct PlatformScreenTime: Codable, Sendable, Equatable {
     /// When the native app is unlocked. Empty = locked all the time.
     public var unlockWindows: [WeeklyWindow]
     public var postMode: PostModeSettings
+    /// Minutes a day in this platform's filtered browser. 0 = no limit. Enforced in the app, so it
+    /// works without Screen Time.
+    public var dailyLimitMinutes: Int
 
-    public init(unlockWindows: [WeeklyWindow] = [], postMode: PostModeSettings = PostModeSettings()) {
+    /// The daily limits offered, in minutes (0 = off).
+    public static let dailyLimits = [0, 15, 30, 45, 60, 90, 120, 180]
+
+    public init(unlockWindows: [WeeklyWindow] = [], postMode: PostModeSettings = PostModeSettings(),
+                dailyLimitMinutes: Int = 0) {
         self.unlockWindows = unlockWindows
         self.postMode = postMode
+        self.dailyLimitMinutes = dailyLimitMinutes
     }
 
     // Missing keys fall back to defaults, so settings saved by an older build still load.
@@ -21,6 +29,7 @@ public struct PlatformScreenTime: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         unlockWindows = try c.decodeIfPresent([WeeklyWindow].self, forKey: .unlockWindows) ?? []
         postMode = try c.decodeIfPresent(PostModeSettings.self, forKey: .postMode) ?? PostModeSettings()
+        dailyLimitMinutes = try c.decodeIfPresent(Int.self, forKey: .dailyLimitMinutes) ?? 0
     }
 }
 

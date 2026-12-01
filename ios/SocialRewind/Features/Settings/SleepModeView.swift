@@ -8,6 +8,26 @@ struct SleepModeView: View {
     var body: some View {
         let sleep = model.sleep
         Form {
+            // What it does comes first, before any switch.
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Lock everything at night", systemImage: "moon.zzz.fill")
+                        .font(.headline)
+                    Text("While sleep mode is on, from its start time until its end time:")
+                        .font(.subheadline)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(effects, id: \.self) { effect in
+                            Label(effect, systemImage: "checkmark")
+                                .font(.subheadline)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    Text("Everything opens again when it ends.")
+                        .font(.subheadline)
+                }
+                .padding(.vertical, 4)
+            }
+
             Section {
                 Toggle("Sleep mode", isOn: Binding(
                     get: { model.sleep.enabled },
@@ -33,13 +53,15 @@ struct SleepModeView: View {
                             model.setSleep(new)
                         })
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(LockCopy.range(sleep.window))
-                        Text(LockCopy.weekdays(sleep.window.weekdays)).font(.subheadline).foregroundStyle(.secondary)
+                    LabeledContent("Schedule") {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(LockCopy.range(sleep.window))
+                            Text(LockCopy.weekdays(sleep.window.weekdays)).font(.caption)
+                        }
                     }
                 }
             } footer: {
-                Text(footer)
+                Text("Turning it on, or making it longer, is free. Turning it off, or shortening it, needs your settings PIN.")
             }
             if let problem = model.scheduleProblem {
                 Section {
@@ -50,10 +72,45 @@ struct SleepModeView: View {
         .navigationTitle("Sleep mode")
     }
 
-    private var footer: String {
-        let what = BuildFeatures.screenTime
-            ? "Every app you've locked stays locked, unlock times and post mode included, and the platforms in Social Rewind close too."
-            : "The platforms in Social Rewind close."
-        return "\(what) Turning it on or making it longer is free. Turning it off, or shortening it, needs your settings PIN."
+    private var platforms: String {
+        Platform.allCases.filter(\.isAvailable).map(\.displayName).formatted(.list(type: .and))
+    }
+
+    /// What sleep mode locks, in this build.
+    private var effects: [String] {
+        var list: [String] = []
+        if BuildFeatures.screenTime {
+            list.append("The \(platforms) app stays locked, even at its unlock times or if its lock is off.")
+            list.append("Post mode can't be started, and a running session ends.")
+        }
+        list.append("\(platforms) in Social Rewind closes too.")
+        return list
+    }
+}
+
+/// Home's row: what sleep mode does, then whether it's on.
+struct SleepModeRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Sleep mode")
+                Text(detail(at: context.date))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func detail(at now: Date) -> String {
+        let sleep = model.sleep
+        if let night = sleep.interval(containing: now, calendar: .current) {
+            return "On now, until \(LockCopy.moment(night.end, now: now))"
+        }
+        if sleep.enabled {
+            return "\(LockCopy.range(sleep.window)) · \(LockCopy.weekdays(sleep.window.weekdays))"
+        }
+        return "Off. Locks everything at night when on."
     }
 }

@@ -49,6 +49,10 @@ struct PlatformSettingsView: View {
                 UsernameSection(platform: platform)
             }
 
+            if BuildFeatures.screenTime {
+                AppLockSection(platform: platform)
+            }
+
             featureSection("Content", group: .content, loaded: loaded, effective: effective)
             featureSection("Ads & recommendations", group: .ads, loaded: loaded, effective: effective)
 

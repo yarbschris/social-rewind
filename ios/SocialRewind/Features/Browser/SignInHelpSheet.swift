@@ -81,7 +81,7 @@ struct SignInHelpSheet: View {
             problem = nil
             if let url = platform.nativeAppURL { UIApplication.shared.open(url) }
         } else {
-            problem = "Couldn't unlock it. Turn off the lock in Locked apps on the Home screen instead, then turn it back on after signing in."
+            problem = "Couldn't unlock it. Turn off the lock in \(platform.displayName)'s settings instead, then turn it back on after signing in."
         }
     }
 }

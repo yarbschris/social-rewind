@@ -75,6 +75,11 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Returning to Social Rewind doesn't end a session; *Lock it now* does.
 - [ ] A session at 23:55 crosses midnight and still re-locks.
 
+**Home layout**
+- [ ] Each platform is one block with Open, Settings and Post mode. Settings holds the app lock (picker, lock, unlock times, post mode); there's no separate Locked apps screen.
+- [ ] Post mode while it's off opens the settings; during sleep it's greyed out; during a session it reads "Lock now", with a progress bar and "Post mode · 6 of 15 min used · locks …".
+- [ ] "Post mode used today" (settings) and Stats add up finished and running sessions, including one ended early.
+
 **Daily limits (ADR 0013)**
 - [ ] The minute warning, then *Daily limit reached*; reopening stays blocked; media stops. It opens again after midnight.
 - [ ] Time keeps counting across quick close/reopen cycles (Stats shows the minutes).

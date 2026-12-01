@@ -23,6 +23,7 @@ enum ShieldState {
     static func policy(from store: SharedStore = SharedStore()) -> LockPolicy {
         LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),
                    screenTime: Dictionary(uniqueKeysWithValues: Platform.allCases.map { ($0, store.screenTime(for: $0)) }),
+                   sleep: store.sleep,
                    unlocks: store.temporaryUnlocks)
     }
 

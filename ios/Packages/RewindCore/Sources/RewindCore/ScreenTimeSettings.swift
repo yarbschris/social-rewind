@@ -33,6 +33,30 @@ public struct PlatformScreenTime: Codable, Sendable, Equatable {
     }
 }
 
+/// Sleep mode: a nightly window when every picked app *and* Social Rewind's filtered browser are
+/// locked. Unlock windows and post mode don't apply during it. One schedule for all platforms.
+public struct SleepSettings: Codable, Sendable, Equatable {
+    public var enabled: Bool
+    public var window: WeeklyWindow
+
+    public static let defaultWindow = WeeklyWindow(id: UUID(uuidString: "5EE9D1A0-0000-4000-8000-000000000000")!,
+                                                   start: TimeOfDay(hour: 22, minute: 30),
+                                                   end: TimeOfDay(hour: 7, minute: 0))
+
+    public init(enabled: Bool = false, window: WeeklyWindow = SleepSettings.defaultWindow) {
+        self.enabled = enabled
+        self.window = window
+    }
+
+    /// The sleep period containing `now`, if sleep mode is on and it's that time.
+    public func interval(containing now: Date, calendar: Calendar) -> DateInterval? {
+        enabled ? window.interval(containing: now, calendar: calendar) : nil
+    }
+
+    /// The minutes of the week it covers (none when off).
+    public var minutesOfWeek: IndexSet { enabled ? window.minutesOfWeek : IndexSet() }
+}
+
 /// Post mode: open the real app for a set time, after a countdown. Off by default.
 public struct PostModeSettings: Codable, Sendable, Equatable {
     /// The time limits offered, in minutes.

@@ -28,6 +28,13 @@ import Testing
         #expect(schedule.backup == nil)
     }
 
+    @Test func defaultSessionGetsABackupToo() {
+        // 15 minutes is under the 16-minute interval, so it's laid out like a short session.
+        let schedule = PostModeSchedule(start: noon, minutes: 15)
+        #expect(schedule.main == DateInterval(start: noon.addingTimeInterval(-60), end: noon.addingTimeInterval(15 * 60)))
+        #expect(schedule.backup == DateInterval(start: noon, duration: 16 * 60))
+    }
+
     @Test func shortSessionStartsInThePastWithABackup() {
         let schedule = PostModeSchedule(start: noon, minutes: 5)
         #expect(schedule.end == noon.addingTimeInterval(5 * 60))

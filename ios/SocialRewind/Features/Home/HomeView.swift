@@ -44,18 +44,22 @@ private struct PlatformCard: View {
 
     var body: some View {
         Section {
-            TimelineView(.everyMinute) { context in
+            // Redraws every few seconds so a session's bar moves smoothly. State is judged by the
+            // real time, not the tick's: a change between ticks (a session just started) must show
+            // at once, and `context.date` would still be the last tick, before the session began.
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
+                let now = Date.now
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(platform.displayName).font(.title3.weight(.semibold))
                         // An empty Text still takes a line.
-                        let summary = summary(at: context.date)
+                        let summary = summary(at: now)
                         if !summary.isEmpty {
                             Text(summary).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    if let session = model.activePostMode(platform, at: context.date) {
-                        PostModeProgress(session: session, now: context.date)
+                    if let session = model.activePostMode(platform, at: now) {
+                        PostModeProgress(session: session, now: now)
                     }
                     // Plain buttons in one row: a NavigationLink would make the whole row one tap target.
                     HStack(spacing: 8) {
@@ -71,7 +75,7 @@ private struct PlatformCard: View {
                         .buttonStyle(.bordered)
 
                         if BuildFeatures.screenTime {
-                            postModeButton(now: context.date)
+                            postModeButton(now: now)
                                 .buttonStyle(.bordered)
                         }
                     }

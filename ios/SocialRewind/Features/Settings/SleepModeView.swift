@@ -61,9 +61,10 @@ struct SleepModeView: View {
                     }
                 }
             } header: {
-                TimelineView(.everyMinute) { context in
-                    if let night = model.sleep.interval(containing: context.date, calendar: .current) {
-                        Text("On now, until \(LockCopy.moment(night.end, now: context.date))")
+                // The real time, not the tick's (see PlatformCard).
+                TimelineView(.everyMinute) { _ in
+                    if let night = model.sleep.interval(containing: .now, calendar: .current) {
+                        Text("On now, until \(LockCopy.moment(night.end))")
                     }
                 }
             } footer: {

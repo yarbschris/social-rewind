@@ -42,7 +42,7 @@ struct RootView: View {
         @Bindable var model = model
         Group {
             if model.onboardingComplete {
-                HomeView()
+                MainTabView()
             } else {
                 OnboardingView()
             }

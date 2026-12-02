@@ -67,13 +67,18 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Find the real activity limit (how many windows × weekdays save without an error).
 
 **Post mode (ADR 0012)**
-- [ ] Off by default. Turning it on, or choosing a longer limit, asks for the PIN; turning it off or shortening it doesn't.
-- [ ] Home → *Use the Instagram app for 15 min*: the 10-second countdown runs; Cancel and leaving the app both stop it; at 0 it unlocks and opens Instagram.
-- [ ] Shield secondary button reads "Use Instagram for 15 min" and opens the countdown. With post mode off it reads "Close".
-- [ ] A 15-minute session re-locks at 15 minutes with Social Rewind closed. "1 minute left" and "locked again" notifications arrive.
-- [ ] **A 5-minute session:** does it re-lock at 5 minutes (the interval that starts in the past works) or only at 16 (the backup)? Record which.
-- [ ] Returning to Social Rewind doesn't end a session; *Lock it now* does.
+- [x] Off by default. Turning it on, or choosing a longer limit, asks for the PIN; turning it off or shortening it doesn't. Confirmed on device (2026-12-02).
+- [x] Home → *Use the Instagram app for 15 min*: the 10-second countdown runs; Cancel and leaving the app both stop it; at 0 it unlocks and opens Instagram. Confirmed on device (2026-12-02).
+- [x] Shield secondary button reads "Use Instagram for 15 min" and opens the countdown. With post mode off it reads "Close". Confirmed on device (2026-12-02).
+- [x] A 15-minute session re-locks at 15 minutes with Social Rewind closed. "1 minute left" and "locked again" notifications arrive. Confirmed on device (2026-12-02): Instagram locked again with Social Rewind closed, and the "1 minute left" notification arrived. "Locked again" not reported yet.
+- [x] **A 5-minute session:** does it re-lock at 5 minutes (the interval that starts in the past works) or only at 16 (the backup)? **At 5 minutes**, confirmed on device (2026-12-02): Screen Time accepts an interval that starts in the past.
+- [x] Returning to Social Rewind doesn't end a session; *Lock it now* does. Confirmed on device (2026-12-02). Bug seen: **Lock now** only appeared after up to a minute, and the bar lagged, because Home judged state by its last once-a-minute refresh. Fixed (Home now refreshes every 5 s and uses the real time); check again.
 - [ ] A session at 23:55 crosses midnight and still re-locks.
+
+**Tabs**
+- [ ] Home | Stats | Sleep | Settings in the tab bar. Tapping works, and a clear left/right swipe on a tab's main screen moves to the next or previous tab. Vertical scrolling doesn't switch tabs.
+- [ ] Inside Instagram settings (a pushed screen), swiping from the left edge goes back and doesn't switch tabs.
+- [ ] The shield's "Open in Social Rewind" and post mode open over whichever tab is showing.
 
 **Home layout**
 - [ ] Each platform is one block with Open, Settings and Post mode. Settings holds the app lock (picker, lock, unlock times, post mode); there's no separate Locked apps screen.

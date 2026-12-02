@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Binding var tab: AppTab
     /// Platforms pushed onto the stack show their settings (Settings, or Post mode while it's off).
     @State private var path = NavigationPath()
 
@@ -18,13 +19,6 @@ struct HomeView: View {
                 }
 
                 Section {
-                    NavigationLink { SleepModeView() } label: { SleepModeRow() }
-                    NavigationLink { SettingsPinView() } label: {
-                        LabeledContent("Settings PIN", value: model.settingsPin == nil ? "Off" : "On")
-                    }
-                }
-
-                Section {
                     EmptyView()
                 } footer: {
                     let later = Platform.allCases.filter { !$0.isAvailable }.map(\.displayName)
@@ -34,54 +28,11 @@ struct HomeView: View {
                 }
             }
             .navigationTitle("Social Rewind")
+            .swipesBetweenTabs($tab)
             .navigationDestination(for: Platform.self) { platform in
                 PlatformSettingsView(platform: platform)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { StatsView() } label: { Image(systemName: "chart.bar") }
-                        .accessibilityLabel("Today's stats")
-                }
-            }
-            .fullScreenCover(item: fullScreen) { item in
-                switch item {
-                case .browser(let platform):
-                    PlatformBrowserView(session: model.browserSessions.session(for: platform))
-                        .environment(model)
-                case .postMode(let platform):
-                    PostModeCountdownView(platform: platform)
-                        .environment(model)
-                }
-            }
         }
-    }
-}
-
-/// What covers Home. One cover with two kinds, so switching from the browser to a post-mode
-/// countdown replaces it instead of presenting a second cover on top.
-private enum FullScreen: Identifiable, Hashable {
-    case browser(Platform)
-    case postMode(Platform)
-
-    var id: String {
-        switch self {
-        case .browser(let p): "browser.\(p.rawValue)"
-        case .postMode(let p): "postMode.\(p.rawValue)"
-        }
-    }
-}
-
-extension HomeView {
-    private var fullScreen: Binding<FullScreen?> {
-        Binding(
-            get: { model.postModeCountdown.map(FullScreen.postMode) ?? model.openPlatform.map(FullScreen.browser) },
-            set: { item in
-                if item == nil {
-                    model.postModeCountdown = nil
-                    model.openPlatform = nil
-                }
-            }
-        )
     }
 }
 
@@ -93,18 +44,22 @@ private struct PlatformCard: View {
 
     var body: some View {
         Section {
-            TimelineView(.everyMinute) { context in
+            // Redraws every few seconds so a session's bar moves smoothly. State is judged by the
+            // real time, not the tick's: a change between ticks (a session just started) must show
+            // at once, and `context.date` would still be the last tick, before the session began.
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
+                let now = Date.now
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(platform.displayName).font(.title3.weight(.semibold))
                         // An empty Text still takes a line.
-                        let summary = summary(at: context.date)
+                        let summary = summary(at: now)
                         if !summary.isEmpty {
                             Text(summary).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    if let session = model.activePostMode(platform, at: context.date) {
-                        PostModeProgress(session: session, now: context.date)
+                    if let session = model.activePostMode(platform, at: now) {
+                        PostModeProgress(session: session, now: now)
                     }
                     // Plain buttons in one row: a NavigationLink would make the whole row one tap target.
                     HStack(spacing: 8) {
@@ -120,7 +75,7 @@ private struct PlatformCard: View {
                         .buttonStyle(.bordered)
 
                         if BuildFeatures.screenTime {
-                            postModeButton(now: context.date)
+                            postModeButton(now: now)
                                 .buttonStyle(.bordered)
                         }
                     }

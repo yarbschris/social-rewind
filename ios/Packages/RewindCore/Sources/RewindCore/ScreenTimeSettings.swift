@@ -78,9 +78,9 @@ public struct PostModeSettings: Codable, Sendable, Equatable {
 ///
 /// Screen Time intervals must last at least 15 minutes. Every interval here lasts 16, a minute of
 /// margin, as the sign-in unlock's does. For a shorter session the main interval starts in the past
-/// so it still lasts 16 minutes and ends on time. UNVERIFIED on a device: that Screen Time accepts
-/// a start in the past. So a second interval, from now for 16 minutes, re-locks the app at the
-/// latest then, whichever way the first one is read.
+/// so it still lasts 16 minutes and ends on time. Screen Time accepts a start in the past: a 5-minute
+/// session re-locked at 5 minutes on device (2026-12-02). A second interval, from now for 16 minutes,
+/// stays as a safety net and re-locks the app at the latest then.
 public struct PostModeSchedule: Equatable, Sendable {
     public static let minimumInterval: TimeInterval = 16 * 60
 

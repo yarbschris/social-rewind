@@ -21,6 +21,6 @@ Some things only work in the real app: posting, editing a post, full Reels. Turn
 - **Notifications:** the app schedules "1 minute left" and "locked again" notifications itself when the session starts, and cancels them if it ends early.
 
 ## Consequences
-- **Unverified:** that Screen Time accepts a start in the past. If it doesn't, sessions under 16 minutes still end at 16 minutes through the backup interval, or as soon as Social Rewind next runs. The device checklist covers it.
+- **Confirmed on device (2026-12-02):** Screen Time accepts an interval that starts in the past, and a 5-minute session re-locked at 5 minutes. The 16-minute backup interval stays, as a safety net.
 - There's no daily cap or cooldown for now (decided 2026-12-01). The countdown is the friction. Revisit after testing.
 - Post-mode time doesn't count toward the filtered browser's daily limit.

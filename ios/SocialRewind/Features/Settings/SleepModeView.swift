@@ -60,6 +60,13 @@ struct SleepModeView: View {
                         }
                     }
                 }
+            } header: {
+                // The real time, not the tick's (see PlatformCard).
+                TimelineView(.everyMinute) { _ in
+                    if let night = model.sleep.interval(containing: .now, calendar: .current) {
+                        Text("On now, until \(LockCopy.moment(night.end))")
+                    }
+                }
             } footer: {
                 Text("Turning it on, or making it longer, is free. Turning it off, or shortening it, needs your settings PIN.")
             }
@@ -85,32 +92,5 @@ struct SleepModeView: View {
         }
         list.append("\(platforms) in Social Rewind closes too.")
         return list
-    }
-}
-
-/// Home's row: what sleep mode does, then whether it's on.
-struct SleepModeRow: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Sleep mode")
-                Text(detail(at: context.date))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func detail(at now: Date) -> String {
-        let sleep = model.sleep
-        if let night = sleep.interval(containing: now, calendar: .current) {
-            return "On now, until \(LockCopy.moment(night.end, now: now))"
-        }
-        if sleep.enabled {
-            return "\(LockCopy.range(sleep.window)) · \(LockCopy.weekdays(sleep.window.weekdays))"
-        }
-        return "Off. Locks everything at night when on."
     }
 }

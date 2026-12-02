@@ -24,7 +24,8 @@ enum ShieldState {
         LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),
                    screenTime: Dictionary(uniqueKeysWithValues: Platform.allCases.map { ($0, store.screenTime(for: $0)) }),
                    sleep: store.sleep,
-                   unlocks: store.temporaryUnlocks)
+                   unlocks: store.temporaryUnlocks,
+                   postModeUsage: store.postModeUsage)
     }
 
     /// The only function that writes the shield. The app calls it after every change and when it

@@ -61,6 +61,9 @@ private struct PlatformCard: View {
                     if let session = model.activePostMode(platform, at: now) {
                         PostModeProgress(session: session, now: now)
                     }
+                    if let allowance = allowanceText(at: now) {
+                        Text(allowance).font(.footnote).foregroundStyle(.secondary)
+                    }
                     // Plain buttons in one row: a NavigationLink would make the whole row one tap target.
                     HStack(spacing: 8) {
                         Button { model.openPlatform = platform } label: {
@@ -94,21 +97,38 @@ private struct PlatformCard: View {
                 Text("Lock now").frame(maxWidth: .infinity)
             }
             .accessibilityHint("Ends post mode and locks the \(platform.displayName) app again.")
-        } else if model.canStartPostMode(platform, at: now) {
+        } else if let minutes = model.postModeSessionMinutes(platform, at: now) {
             Button { model.requestPostMode(platform) } label: {
                 Text("Post mode").frame(maxWidth: .infinity)
             }
-            .accessibilityHint("Opens the real \(platform.displayName) app for \(model.screenTime(for: platform).postMode.minutes) minutes, after a countdown.")
+            .accessibilityHint("Opens the real \(platform.displayName) app for \(minutes) minutes, after a countdown.")
         } else if model.lockPolicy.sleepInterval(at: now) != nil {
             Button {} label: { Text("Post mode").frame(maxWidth: .infinity) }
                 .disabled(true)
                 .accessibilityHint("Not during sleep mode.")
+        } else if let remaining = model.postModeRemaining(platform, at: now), remaining < 60,
+                  model.screenTime(for: platform).postMode.enabled {
+            Button {} label: { Text("Post mode").frame(maxWidth: .infinity) }
+                .disabled(true)
+                .accessibilityHint("Today's post mode allowance is used up.")
         } else {
             Button(action: showSettings) {
                 Text("Post mode").frame(maxWidth: .infinity)
             }
             .accessibilityHint("Post mode is off. Opens settings to turn it on.")
         }
+    }
+
+    /// "Post mode today: 12 of 30 min", when post mode is on with a daily allowance.
+    private func allowanceText(at now: Date) -> String? {
+        let settings = model.screenTime(for: platform).postMode
+        guard BuildFeatures.screenTime, settings.enabled, settings.dailyAllowanceMinutes > 0,
+              model.lockedPlatforms.contains(platform), model.hasApp(platform) else { return nil }
+        let used = min(Int(model.postModeUsedToday(platform, at: now) / 60), settings.dailyAllowanceMinutes)
+        let usedUp = (model.postModeRemaining(platform, at: now) ?? 60) < 60
+        return usedUp
+            ? "Post mode used up for today (\(settings.dailyAllowanceMinutes) min)"
+            : "Post mode today: \(used) of \(settings.dailyAllowanceMinutes) min"
     }
 
     /// Lock state (when this build has Screen Time), then the mode, or in normal mode how many filters are on.

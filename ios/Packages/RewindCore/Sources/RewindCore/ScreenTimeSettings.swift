@@ -64,13 +64,28 @@ public struct PostModeSettings: Codable, Sendable, Equatable {
     /// The countdown before the app unlocks.
     public static let countdownSeconds = 10
 
+    /// The daily allowances offered, in minutes (0 = off).
+    public static let dailyAllowances = [0, 15, 30, 45, 60, 90, 120]
+
     public var enabled: Bool
     /// How long a session lasts, in minutes.
     public var minutes: Int
+    /// Most post-mode minutes a day, all sessions together. 0 = no allowance. A session started
+    /// near it is shortened to what's left.
+    public var dailyAllowanceMinutes: Int
 
-    public init(enabled: Bool = false, minutes: Int = 15) {
+    public init(enabled: Bool = false, minutes: Int = 15, dailyAllowanceMinutes: Int = 0) {
         self.enabled = enabled
         self.minutes = minutes
+        self.dailyAllowanceMinutes = dailyAllowanceMinutes
+    }
+
+    // Missing keys fall back to defaults, so settings saved by an older build still load.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        minutes = try c.decodeIfPresent(Int.self, forKey: .minutes) ?? 15
+        dailyAllowanceMinutes = try c.decodeIfPresent(Int.self, forKey: .dailyAllowanceMinutes) ?? 0
     }
 }
 

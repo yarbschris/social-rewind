@@ -41,8 +41,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         let note = platform.flatMap { LockCopy.shieldNote(policy.status(for: $0, at: now), now: now) }
         // The secondary button starts post mode where it can (ShieldActionExtension); otherwise it closes.
         let postMinutes: Int? = platform.flatMap { platform in
-            guard ShieldState.openAppResponse != nil, policy.canStartPostMode(for: platform, at: now) else { return nil }
-            return policy.screenTime[platform]?.postMode.minutes
+            guard ShieldState.openAppResponse != nil else { return nil }
+            // Shortened to what's left of the daily allowance; nil when it's used up.
+            return policy.postModeSessionMinutes(for: platform, at: now)
         }
         let secondary = postMinutes.map { "Use \(name) for \($0) min" } ?? "Close"
         let subtitle = ["Open \(name) in Social Rewind, without the parts you blocked.", note]

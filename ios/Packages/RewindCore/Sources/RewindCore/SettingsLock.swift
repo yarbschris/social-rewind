@@ -37,10 +37,13 @@ public enum Loosening {
         old > 0 && (new <= 0 || new > old)
     }
 
-    /// Turning post mode on, or giving it a longer time limit. Turning it off or shortening it doesn't.
+    /// Turning post mode on, giving it a longer session, or raising or removing its daily allowance.
+    /// Turning it off, shortening it, or adding or lowering an allowance doesn't.
     public static func postMode(from old: PostModeSettings, to new: PostModeSettings) -> Bool {
         guard new.enabled else { return false }
-        return !old.enabled || new.minutes > old.minutes
+        return !old.enabled
+            || new.minutes > old.minutes
+            || dailyLimit(from: old.dailyAllowanceMinutes, to: new.dailyAllowanceMinutes)
     }
 
     /// Unlock windows loosen when the new set leaves the app unlocked at any minute of the week the

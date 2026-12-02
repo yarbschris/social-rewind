@@ -61,17 +61,21 @@ public struct LockPolicy: Sendable {
     public var screenTime: [Platform: PlatformScreenTime]
     public var sleep: SleepSettings
     public var unlocks: [TemporaryUnlock]
+    /// Post-mode time from sessions that have been taken out of `unlocks`.
+    public var postModeUsage: BrowserUsage
     public var calendar: Calendar
 
     public init(lockedPlatforms: Set<Platform>,
                 screenTime: [Platform: PlatformScreenTime] = [:],
                 sleep: SleepSettings = SleepSettings(),
                 unlocks: [TemporaryUnlock] = [],
+                postModeUsage: BrowserUsage = BrowserUsage(),
                 calendar: Calendar = .current) {
         self.lockedPlatforms = lockedPlatforms
         self.screenTime = screenTime
         self.sleep = sleep
         self.unlocks = unlocks
+        self.postModeUsage = postModeUsage
         self.calendar = calendar
     }
 
@@ -111,13 +115,40 @@ public struct LockPolicy: Sendable {
         unlocks.filter { $0.platform == platform && $0.isActive(at: now) }.max { $0.end < $1.end }
     }
 
-    /// Whether a post-mode session can start: not during sleep, the app is locked, post mode is on
-    /// and no session is running.
+    /// Whether a post-mode session can start: not during sleep, the app is locked, post mode is on,
+    /// no session is running, and at least a minute of the daily allowance is left.
     public func canStartPostMode(for platform: Platform, at now: Date) -> Bool {
         sleepInterval(at: now) == nil
             && lockedPlatforms.contains(platform)
             && screenTime[platform]?.postMode.enabled == true
             && !unlocks.contains { $0.platform == platform && $0.reason == .postMode && $0.isActive(at: now) }
+            && (postModeRemaining(for: platform, at: now).map { $0 >= 60 } ?? true)
+    }
+
+    /// How long a session started now would last, in minutes: the session length, or what's left of
+    /// the daily allowance if that's less. nil when a session can't start.
+    public func postModeSessionMinutes(for platform: Platform, at now: Date) -> Int? {
+        guard canStartPostMode(for: platform, at: now), let settings = screenTime[platform]?.postMode else { return nil }
+        guard let remaining = postModeRemaining(for: platform, at: now) else { return settings.minutes }
+        return max(1, min(settings.minutes, Int(remaining / 60)))
+    }
+
+    /// Post-mode time today: finished sessions in `postModeUsage`, plus every session still in
+    /// `unlocks` (running, or ended but not yet moved to the usage), counted up to now.
+    public func postModeUsedToday(for platform: Platform, at now: Date) -> TimeInterval {
+        let midnight = calendar.startOfDay(for: now)
+        let pending = unlocks
+            .filter { $0.platform == platform && $0.reason == .postMode }
+            .reduce(0.0) { total, session in
+                total + max(0, min(session.end, now).timeIntervalSince(max(session.start, midnight)))
+            }
+        return postModeUsage.seconds(platform: platform, on: now, calendar: calendar) + pending
+    }
+
+    /// What's left of today's post-mode allowance, or nil without one.
+    public func postModeRemaining(for platform: Platform, at now: Date) -> TimeInterval? {
+        guard let allowance = screenTime[platform]?.postMode.dailyAllowanceMinutes, allowance > 0 else { return nil }
+        return max(0, TimeInterval(allowance * 60) - postModeUsedToday(for: platform, at: now))
     }
 
     /// The sleep period in force, if any.

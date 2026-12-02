@@ -22,5 +22,10 @@ Some things only work in the real app: posting, editing a post, full Reels. Turn
 
 ## Consequences
 - **Confirmed on device (2026-12-02):** Screen Time accepts an interval that starts in the past, and a 5-minute session re-locked at 5 minutes. The 16-minute backup interval stays, as a safety net.
-- There's no daily cap or cooldown for now (decided 2026-12-01). The countdown is the friction. Revisit after testing.
+- **Daily allowance (added 2026-12-02, after device testing):** without one, a new session could start as soon as the last one ended. The maintainer chose an optional **daily allowance**, per platform:
+  - It's off by default, from 15 minutes to 2 hours.
+  - **PIN:** raising or removing it needs the PIN; adding or lowering it doesn't, like the session length.
+  - **Counting:** post-mode time is counted across all sessions (`LockPolicy.postModeUsedToday`, from saved usage plus sessions still in the unlocks).
+  - **Enforcing:** a session started near the allowance is shortened to what's left, and none starts with under a minute left. The lock screen's button, Home and the countdown all use the shortened length.
+  - There's still no cooldown between sessions.
 - Post-mode time doesn't count toward the filtered browser's daily limit.

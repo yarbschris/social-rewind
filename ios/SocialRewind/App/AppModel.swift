@@ -442,7 +442,8 @@ final class AppModel {
     }
 
     var lockPolicy: LockPolicy {
-        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, sleep: sleep, unlocks: temporaryUnlocks)
+        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, sleep: sleep,
+                   unlocks: temporaryUnlocks, postModeUsage: postModeUsage)
     }
 
     func screenTime(for platform: Platform) -> PlatformScreenTime { screenTime[platform] ?? PlatformScreenTime() }
@@ -581,10 +582,18 @@ final class AppModel {
 
     /// Time in post mode today, including the session in progress.
     func postModeUsedToday(_ platform: Platform, at now: Date = .now) -> TimeInterval {
-        let running = activePostMode(platform, at: now).map {
-            now.timeIntervalSince(max($0.start, Calendar.current.startOfDay(for: now)))
-        } ?? 0
-        return postModeUsage.seconds(platform: platform, on: now) + max(running, 0)
+        lockPolicy.postModeUsedToday(for: platform, at: now)
+    }
+
+    /// What's left of today's post-mode allowance, or nil without one.
+    func postModeRemaining(_ platform: Platform, at now: Date = .now) -> TimeInterval? {
+        lockPolicy.postModeRemaining(for: platform, at: now)
+    }
+
+    /// How long a session started now would last (shortened to what's left of the allowance).
+    func postModeSessionMinutes(_ platform: Platform, at now: Date = .now) -> Int? {
+        guard BuildFeatures.screenTime, hasApp(platform) else { return nil }
+        return lockPolicy.postModeSessionMinutes(for: platform, at: now)
     }
 
     /// Shows the countdown (from Home or the shield's secondary button). Closes the browser first:
@@ -600,7 +609,7 @@ final class AppModel {
     func startPostMode(_ platform: Platform) -> Bool {
         guard canStartPostMode(platform) else { return false }
         let now = Date.now
-        let minutes = screenTime(for: platform).postMode.minutes
+        guard let minutes = postModeSessionMinutes(platform, at: now) else { return false }
         let schedule = PostModeSchedule(start: now, minutes: minutes)
         var started = false
         do {

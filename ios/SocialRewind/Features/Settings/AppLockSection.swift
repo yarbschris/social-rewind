@@ -112,7 +112,8 @@ struct AppPickerRow: View {
     }
 }
 
-/// Post mode's switch and time limit. Turning it on or lengthening it asks for the PIN.
+/// Post mode's switch, session length and daily allowance. Turning it on, lengthening a session, or
+/// raising or removing the allowance asks for the PIN; the opposite never does.
 private struct PostModeControls: View {
     @Environment(AppModel.self) private var model
     let platform: Platform
@@ -127,12 +128,19 @@ private struct PostModeControls: View {
             }
         }
         if settings.enabled {
-            Picker("Post mode time limit", selection: binding(\.minutes)) {
+            Picker("Session length", selection: binding(\.minutes)) {
                 ForEach(PostModeSettings.durations, id: \.self) { Text("\($0) min").tag($0) }
+            }
+            Picker("Daily allowance", selection: binding(\.dailyAllowanceMinutes)) {
+                ForEach(PostModeSettings.dailyAllowances, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Off" : "\(minutes) min").tag(minutes)
+                }
             }
             // The real time, not the tick's (see PlatformCard).
             TimelineView(.everyMinute) { _ in
-                LabeledContent("Post mode used today", value: "\(Int(model.postModeUsedToday(platform, at: .now) / 60)) min")
+                let used = Int(model.postModeUsedToday(platform, at: .now) / 60)
+                LabeledContent("Post mode used today",
+                               value: settings.dailyAllowanceMinutes > 0 ? "\(used) of \(settings.dailyAllowanceMinutes) min" : "\(used) min")
             }
         }
     }

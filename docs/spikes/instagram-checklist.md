@@ -74,6 +74,7 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [x] **A 5-minute session:** does it re-lock at 5 minutes (the interval that starts in the past works) or only at 16 (the backup)? **At 5 minutes**, confirmed on device (2026-12-02): Screen Time accepts an interval that starts in the past.
 - [x] Returning to Social Rewind doesn't end a session; *Lock it now* does. Confirmed on device (2026-12-02). Bug seen: **Lock now** only appeared after up to a minute, and the bar lagged, because Home judged state by its last once-a-minute refresh. Fixed (Home now refreshes every 5 s and uses the real time); check again.
 - [ ] A session at 23:55 crosses midnight and still re-locks.
+- [ ] **Daily allowance:** off by default. Setting one is free; raising or removing it asks for the PIN. With 30 min and 20 used, a 15-minute session runs 10 minutes (the countdown, the lock screen's button and Home all say 10). Once it's used up, the lock screen's button reads "Close", and Home's Post mode is greyed out with "Post mode used up for today". It resets at midnight.
 
 **Tabs**
 - [ ] Home | Stats | Sleep | Settings in the tab bar. Tapping works, and a clear left/right swipe on a tab's main screen moves to the next or previous tab. Vertical scrolling doesn't switch tabs.

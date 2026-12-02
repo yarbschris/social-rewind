@@ -73,3 +73,67 @@ import Testing
         #expect(handoff.platform == .instagram)
     }
 }
+
+@Suite struct PostModeAllowanceTests {
+    let noon = TestClock.date(2026, 12, 2, 12, 0)
+    let cal = TestClock.calendar
+
+    func policy(allowance: Int, minutes: Int = 15, used: TimeInterval = 0, unlocks: [TemporaryUnlock] = []) -> LockPolicy {
+        var settings = PlatformScreenTime()
+        settings.postMode = PostModeSettings(enabled: true, minutes: minutes, dailyAllowanceMinutes: allowance)
+        var usage = BrowserUsage()
+        if used > 0 { usage.add(platform: .instagram, from: noon.addingTimeInterval(-3600), to: noon.addingTimeInterval(-3600 + used), calendar: cal) }
+        return LockPolicy(lockedPlatforms: [.instagram], screenTime: [.instagram: settings],
+                          unlocks: unlocks, postModeUsage: usage, calendar: cal)
+    }
+
+    @Test func offByDefault() {
+        #expect(PostModeSettings().dailyAllowanceMinutes == 0)
+        #expect(policy(allowance: 0, used: 10 * 3600).postModeSessionMinutes(for: .instagram, at: noon) == 15)
+        #expect(policy(allowance: 0).postModeRemaining(for: .instagram, at: noon) == nil)
+    }
+
+    @Test func sessionIsShortenedToWhatsLeft() {
+        #expect(policy(allowance: 30, used: 20 * 60).postModeSessionMinutes(for: .instagram, at: noon) == 10)
+        #expect(policy(allowance: 30, used: 5 * 60).postModeSessionMinutes(for: .instagram, at: noon) == 15)
+    }
+
+    @Test func cantStartWithLessThanAMinuteLeft() {
+        let p = policy(allowance: 30, used: 29 * 60 + 30)
+        #expect(!p.canStartPostMode(for: .instagram, at: noon))
+        #expect(p.postModeSessionMinutes(for: .instagram, at: noon) == nil)
+    }
+
+    @Test func endedSessionsNotYetSavedStillCount() {
+        // Ended at 11:50 but still in `unlocks` (the app hasn't pruned it yet).
+        let ended = TemporaryUnlock(platform: .instagram, reason: .postMode,
+                                    start: noon.addingTimeInterval(-25 * 60), end: noon.addingTimeInterval(-10 * 60))
+        let p = policy(allowance: 30, unlocks: [ended])
+        #expect(p.postModeUsedToday(for: .instagram, at: noon) == 15 * 60)
+        #expect(p.postModeSessionMinutes(for: .instagram, at: noon) == 15)
+    }
+
+    @Test func runningSessionCountsUpToNow() {
+        let running = TemporaryUnlock(platform: .instagram, reason: .postMode, start: noon.addingTimeInterval(-300), end: noon.addingTimeInterval(600))
+        #expect(policy(allowance: 30, unlocks: [running]).postModeUsedToday(for: .instagram, at: noon) == 300)
+    }
+
+    @Test func onlyTodayCounts() {
+        let lateLastNight = TemporaryUnlock(platform: .instagram, reason: .postMode,
+                                            start: TestClock.date(2026, 12, 1, 23, 55), end: TestClock.date(2026, 12, 2, 0, 5))
+        #expect(policy(allowance: 30, unlocks: [lateLastNight]).postModeUsedToday(for: .instagram, at: noon) == 300)
+    }
+
+    @Test func raisingOrRemovingTheAllowanceLoosens() {
+        let thirty = PostModeSettings(enabled: true, minutes: 15, dailyAllowanceMinutes: 30)
+        #expect(Loosening.postMode(from: thirty, to: PostModeSettings(enabled: true, minutes: 15, dailyAllowanceMinutes: 0)))
+        #expect(Loosening.postMode(from: thirty, to: PostModeSettings(enabled: true, minutes: 15, dailyAllowanceMinutes: 60)))
+        #expect(!Loosening.postMode(from: thirty, to: PostModeSettings(enabled: true, minutes: 15, dailyAllowanceMinutes: 15)))
+        #expect(!Loosening.postMode(from: PostModeSettings(enabled: true), to: thirty))
+    }
+
+    @Test func settingsFromBeforeTheAllowanceStillLoad() throws {
+        let decoded = try JSONDecoder().decode(PostModeSettings.self, from: Data(#"{"enabled":true,"minutes":10}"#.utf8))
+        #expect(decoded == PostModeSettings(enabled: true, minutes: 10, dailyAllowanceMinutes: 0))
+    }
+}

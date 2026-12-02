@@ -130,8 +130,9 @@ private struct PostModeControls: View {
             Picker("Post mode time limit", selection: binding(\.minutes)) {
                 ForEach(PostModeSettings.durations, id: \.self) { Text("\($0) min").tag($0) }
             }
-            TimelineView(.everyMinute) { context in
-                LabeledContent("Post mode used today", value: "\(Int(model.postModeUsedToday(platform, at: context.date) / 60)) min")
+            // The real time, not the tick's (see PlatformCard).
+            TimelineView(.everyMinute) { _ in
+                LabeledContent("Post mode used today", value: "\(Int(model.postModeUsedToday(platform, at: .now) / 60)) min")
             }
         }
     }

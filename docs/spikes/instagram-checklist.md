@@ -67,11 +67,11 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Find the real activity limit (how many windows × weekdays save without an error).
 
 **Post mode (ADR 0012)**
-- [ ] Off by default. Turning it on, or choosing a longer limit, asks for the PIN; turning it off or shortening it doesn't.
-- [ ] Home → *Use the Instagram app for 15 min*: the 10-second countdown runs; Cancel and leaving the app both stop it; at 0 it unlocks and opens Instagram.
+- [x] Off by default. Turning it on, or choosing a longer limit, asks for the PIN; turning it off or shortening it doesn't. Confirmed on device (2026-12-02).
+- [x] Home → *Use the Instagram app for 15 min*: the 10-second countdown runs; Cancel and leaving the app both stop it; at 0 it unlocks and opens Instagram. Confirmed on device (2026-12-02).
 - [ ] Shield secondary button reads "Use Instagram for 15 min" and opens the countdown. With post mode off it reads "Close".
 - [ ] A 15-minute session re-locks at 15 minutes with Social Rewind closed. "1 minute left" and "locked again" notifications arrive.
-- [ ] **A 5-minute session:** does it re-lock at 5 minutes (the interval that starts in the past works) or only at 16 (the backup)? Record which.
+- [x] **A 5-minute session:** does it re-lock at 5 minutes (the interval that starts in the past works) or only at 16 (the backup)? **At 5 minutes**, confirmed on device (2026-12-02): Screen Time accepts an interval that starts in the past.
 - [ ] Returning to Social Rewind doesn't end a session; *Lock it now* does.
 - [ ] A session at 23:55 crosses midnight and still re-locks.
 

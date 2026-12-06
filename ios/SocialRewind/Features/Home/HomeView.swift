@@ -7,7 +7,7 @@ struct HomeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ScreenTitle(title: "Social Rewind", subtitle: "The parts you wanted. Nothing else.")
+            ScreenTitle(title: "Social Rewind", subtitle: "The parts of social media you want, nothing else.")
 
             if model.hasActiveLocks && model.notificationsAllowed == false {
                 NotificationsOffCard()

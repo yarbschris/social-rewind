@@ -8,6 +8,7 @@ import SwiftUI
 enum DebugScreen: String, CaseIterable {
     case welcome, authorize, pick, notifications
     case home, settings, stats
+    case pin, pinOn, pinPrompt, pinPaused, pinSetup
     case browser, loading, failed, reminder
     case authorizeFailed
 
@@ -19,6 +20,7 @@ enum DebugScreen: String, CaseIterable {
 }
 
 struct DebugScreenView: View {
+    @Environment(AppModel.self) private var model
     let screen: DebugScreen
     @State private var showReminder = true
 
@@ -32,6 +34,13 @@ struct DebugScreenView: View {
         case .home: MainTabView()
         case .settings: NavigationStack { PlatformSettingsView(platform: .instagram) }
         case .stats: NavigationStack { StatsView() }
+        case .pin: NavigationStack { SettingsPinView() }
+        case .pinOn: NavigationStack { SettingsPinView() }.task { seedPin(reset: true) }
+        case .pinPrompt: pinPrompt
+        case .pinPaused: pinPrompt.task { seedPin(wrongTries: SettingsPin.attemptsBeforePause) }
+        case .pinSetup:
+            Palette.background.ignoresSafeArea()
+                .sheet(isPresented: .constant(true)) { PinSetupView(isChange: false) }
         case .browser: BrowserDebugScreen()
         case .loading: FilterStatusCover(state: .loading, retry: {}, close: {})
         case .failed:
@@ -43,6 +52,22 @@ struct DebugScreenView: View {
                         .presentationDetents([.medium])
                 }
         }
+    }
+}
+
+extension DebugScreenView {
+    private var pinPrompt: some View {
+        Palette.background.ignoresSafeArea()
+            .sheet(isPresented: .constant(true)) {
+                PinPromptView(prompt: PinPrompt(reason: "Unlocking Instagram needs your settings PIN.") {})
+            }
+    }
+
+    /// Sets a PIN of 123456, then optionally asks for a reset or makes wrong tries.
+    @MainActor private func seedPin(reset: Bool = false, wrongTries: Int = 0) {
+        model.setPin("123456")
+        if reset { model.requestPinReset() }
+        for _ in 0..<wrongTries { _ = model.enterPin("000000") }
     }
 }
 

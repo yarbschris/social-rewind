@@ -117,6 +117,18 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Post mode card: shows with post mode on; bars match the minutes used; the dashed line sits at the allowance.
 - [ ] Dark mode and the largest text size don't clip anything.
 
+## Focus schedules (ADR 0018)
+- [ ] After updating, the Focus tab shows a "Sleep" schedule matching the old sleep mode, on or off as it was.
+- [ ] A Mon–Fri schedule locks on a weekday and not on Saturday, now that it uses one daily Screen Time activity.
+- [ ] An overnight schedule (Sleep) locks at its start and unlocks at its end with Social Rewind closed.
+- [ ] Extra apps: pick an app and a category for Work. Both are locked during Work, and both lock screens say "Locked by Work".
+- [ ] "Take a break" from the lock screen opens Social Rewind and asks for the PIN, for an extra app, a category app and Instagram.
+- [ ] A break opens the filtered view and the extra apps; the Instagram app and post mode stay locked.
+- [ ] With Social Rewind closed, the extra apps lock again when the break ends, and the "1 minute left" and "Break over" notifications arrive.
+- [ ] "End break now" locks everything again at once.
+- [ ] Turning off, shortening or deleting a schedule, or removing its apps, asks for the PIN; adding or lengthening doesn't.
+- [ ] The lock screen's text updates when a schedule starts (or note how stale it can be).
+
 ## Open questions from the engine review (verify, don't assume)
 Each of these came from a reviewer's memory of Instagram, so it's as unverified as the original rules.
 - [x] **Swallowed `pushState`:** it does happen. The DM inbox back button pushes `/` and Instagram renders Home even when the push is swallowed. Reel taps from DMs push nothing, and comment and Reels taps rendered nothing. Modes now reload on a swallowed push. Normal-mode filters are still inert, so watch for other buttons that render anyway.

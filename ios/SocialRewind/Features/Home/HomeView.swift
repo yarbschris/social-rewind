@@ -94,8 +94,12 @@ private struct PlatformCard: View {
             // at once, and the tick's date would still be before it.
             TimelineView(.periodic(from: .now, by: 5)) { _ in
                 let now = Date.now
+                let focus = model.lockPolicy.focusSession(at: now)
+                let pause = model.lockPolicy.activeBreak(at: now)
                 VStack(alignment: .leading, spacing: 12) {
-                    if let pill = lockPill(at: now) {
+                    if let focus {
+                        FocusNotice(session: focus, pause: pause, now: now)
+                    } else if let pill = lockPill(at: now) {
                         StatusPill(text: pill.text, systemImage: pill.icon, kind: pill.kind)
                     }
                     if let session = model.activePostMode(platform, at: now) {
@@ -104,8 +108,10 @@ private struct PlatformCard: View {
                     chips
                     Button("Open \(platform.displayName)") { model.openPlatform = platform }
                         .buttonStyle(PrimaryButtonStyle())
-                        .disabled(model.rulePack(for: platform) == nil)
-                    if BuildFeatures.screenTime {
+                        .disabled(model.rulePack(for: platform) == nil || (focus != nil && pause == nil))
+                    if let focus {
+                        focusButtons(focus, pause: pause)
+                    } else if BuildFeatures.screenTime {
                         postModeButton(now: now)
                         if let allowance = allowanceText(at: now) {
                             Text(allowance).font(AppFont.caption).foregroundStyle(Palette.secondary)
@@ -193,8 +199,8 @@ private struct PlatformCard: View {
                 return ("App locked until \(LockCopy.moment(until, now: now)). Open it here instead.", "lock.fill", .success)
             }
             return ("App locked. Open it here instead.", "lock.fill", .success)
-        case .sleep:
-            return (LockCopy.summary(status, now: now), "moon.fill", .neutral)
+        case .focus:
+            return nil // FocusNotice says it
         case .unlockWindow:
             return (LockCopy.summary(status, now: now), "lock.open", .warning)
         case .temporary(.signIn):
@@ -203,6 +209,30 @@ private struct PlatformCard: View {
             return nil // PostModeProgress says it
         case .lockOff:
             return ("App not locked", "lock.open", .neutral)
+        }
+    }
+
+    // MARK: Focus
+
+    /// During a focus session: take a break (or end one), and why post mode isn't offered.
+    @ViewBuilder private func focusButtons(_ session: FocusSettings.Session, pause: FocusBreak?) -> some View {
+        if pause != nil {
+            Button("End break now") { model.endFocusBreak() }
+                .buttonStyle(SecondaryButtonStyle(tint: .red))
+                .accessibilityHint("Locks everything again until \(LockCopy.moment(session.end)).")
+            Text(BuildFeatures.screenTime ? "The \(platform.displayName) app and post mode stay locked." : "")
+                .font(AppFont.caption).foregroundStyle(Palette.secondary)
+        } else if model.settingsPin != nil {
+            Button("Take a break · needs PIN") { model.requestFocusBreak() }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityHint("Opens \(platform.displayName) here for \(FocusSettings.breakMinutes) minutes.")
+            if BuildFeatures.screenTime {
+                Text("Post mode isn't available during \(session.name).")
+                    .font(AppFont.caption).foregroundStyle(Palette.secondary)
+            }
+        } else {
+            Text("Breaks from \(session.name) need a settings PIN. Set one in Settings.")
+                .font(AppFont.caption).foregroundStyle(Palette.secondary)
         }
     }
 
@@ -219,11 +249,6 @@ private struct PlatformCard: View {
             Button("Post mode · \(minutes) min") { model.requestPostMode(platform) }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityHint("Opens the real \(platform.displayName) app for \(minutes) minutes, after a countdown.")
-        } else if model.lockPolicy.sleepInterval(at: now) != nil {
-            Button("Post mode") {}
-                .buttonStyle(SecondaryButtonStyle())
-                .disabled(true)
-                .accessibilityHint("Not during sleep mode.")
         } else if let remaining = model.postModeRemaining(platform, at: now), remaining < 60,
                   model.screenTime(for: platform).postMode.enabled {
             Button("Post mode") {}
@@ -310,6 +335,34 @@ private struct NotificationsOffCard: View {
                 }
             }
             .buttonStyle(SecondaryButtonStyle())
+        }
+    }
+}
+
+/// "Work until 5:00 PM. Everything is locked.", or the break's countdown.
+private struct FocusNotice: View {
+    let session: FocusSettings.Session
+    let pause: FocusBreak?
+    let now: Date
+
+    var body: some View {
+        if let pause {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Break from \(session.name)").font(AppFont.text(14, .semibold))
+                    Spacer()
+                    Text("\(max(1, Int((pause.end.timeIntervalSince(now) / 60).rounded(.up)))) min left").font(AppFont.text(14))
+                }
+                BreakProgress(pause: pause, now: now, track: Palette.warning.opacity(0.2), fill: Palette.warning)
+                Text("Locks again at \(LockCopy.moment(pause.end, now: now))").font(AppFont.caption)
+            }
+            .foregroundStyle(Palette.warning)
+            .padding(12)
+            .background(Palette.warningBackground, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+            .accessibilityElement(children: .combine)
+        } else {
+            StatusPill(text: "\(LockCopy.focus(session.label, until: session.end, now: now)). Everything is locked.",
+                       systemImage: session.schedules.first?.kind.symbol ?? "moon.fill", kind: .neutral)
         }
     }
 }

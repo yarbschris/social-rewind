@@ -141,10 +141,11 @@ private struct GuardList: View {
             items += [
                 "Unlocking an app, changing which one is locked, or adding unlock times",
                 "Raising or removing a daily limit, or turning on or lengthening post mode",
-                "Turning off or shortening sleep mode",
             ]
         }
-        items += ["Making reminders less frequent", "Changing or turning off this PIN"]
+        items += ["Turning off, shortening or deleting a focus schedule, or taking apps out of one",
+                  "Taking a break from a focus schedule (asked every time)",
+                  "Making reminders less frequent", "Changing or turning off this PIN"]
         return items
     }
 

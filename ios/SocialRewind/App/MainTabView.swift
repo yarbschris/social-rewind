@@ -4,7 +4,7 @@ import SwiftUI
 /// The app's tabs, in order. The pager and the tab bar both follow this order, so reordering the
 /// cases reorders both.
 enum AppTab: String, CaseIterable, Hashable, Identifiable {
-    case home, stats, sleep, settings
+    case home, stats, focus, settings
 
     var id: String { rawValue }
 
@@ -12,7 +12,7 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .home: "Home"
         case .stats: "Stats"
-        case .sleep: "Sleep"
+        case .focus: "Focus"
         case .settings: "Settings"
         }
     }
@@ -21,7 +21,7 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .home: "house"
         case .stats: "chart.bar"
-        case .sleep: "moon"
+        case .focus: "moon"
         case .settings: "lock"
         }
     }
@@ -31,6 +31,8 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
 /// never competes with the pager's swipe.
 enum Route: Hashable {
     case platformSettings(Platform)
+    /// A focus schedule's editor; nil adds a new one.
+    case focusSchedule(UUID?)
 }
 
 /// Pushes a `Route` from anywhere under `MainTabView`.
@@ -51,7 +53,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Home | Stats | Sleep | Settings: a paging TabView, so tabs swipe, under a custom tab bar.
+/// Home | Stats | Focus | Settings: a paging TabView, so tabs swipe, under a custom tab bar.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @State private var tab: AppTab = .home
@@ -73,6 +75,7 @@ struct MainTabView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .platformSettings(let platform): PlatformSettingsView(platform: platform)
+                case .focusSchedule(let id): FocusScheduleEditor(id: id)
                 }
             }
         }
@@ -95,7 +98,7 @@ struct MainTabView: View {
         switch item {
         case .home: HomeView()
         case .stats: StatsView()
-        case .sleep: SleepModeView()
+        case .focus: FocusView()
         case .settings: GlobalSettingsView()
         }
     }

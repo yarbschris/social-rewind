@@ -39,18 +39,19 @@ public enum BrowserAccess: Equatable, Sendable {
     case open(remaining: TimeInterval?)
     /// The daily limit is used up until `until` (the next midnight).
     case limitReached(until: Date)
-    /// Sleep mode, until `until`.
-    case sleep(until: Date)
+    /// A focus session (`name`, e.g. "Work"), until `until`.
+    case focus(name: String, until: Date)
 
     public var isOpen: Bool {
         if case .open = self { return true }
         return false
     }
 
-    /// `usedToday` includes the visit in progress. `sleep` is the sleep period in force, if any.
-    public static func evaluate(dailyLimitMinutes: Int, usedToday: TimeInterval, sleep: DateInterval? = nil,
+    /// `usedToday` includes the visit in progress. `focus` is the focus session keeping the view
+    /// closed (none during a break).
+    public static func evaluate(dailyLimitMinutes: Int, usedToday: TimeInterval, focus: FocusSettings.Session? = nil,
                                 at now: Date, calendar: Calendar = .current) -> BrowserAccess {
-        if let sleep { return .sleep(until: sleep.end) }
+        if let focus { return .focus(name: focus.label, until: focus.end) }
         guard dailyLimitMinutes > 0 else { return .open(remaining: nil) }
         let remaining = TimeInterval(dailyLimitMinutes * 60) - usedToday
         if remaining > 0 { return .open(remaining: remaining) }

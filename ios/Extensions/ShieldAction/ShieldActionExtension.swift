@@ -34,6 +34,21 @@ final class ShieldActionExtension: ShieldActionDelegate {
     /// `platform` is nil when the token isn't in any saved selection: the primary button still opens the app.
     private func handle(_ action: ShieldAction, platform: Platform?, store: SharedStore,
                         completionHandler: @escaping (ShieldActionResponse) -> Void) {
+        let policy = ShieldState.policy(from: store)
+        let now = Date.now
+        // During a focus session the buttons are Close and Take a break, decided now rather than
+        // from the label, which may be out of date. On a break, a platform's shield still offers
+        // its filtered view (the normal buttons below), since that's open.
+        if policy.focusSession(at: now) != nil, !(platform != nil && policy.activeBreak(at: now) != nil) {
+            if action == .secondaryButtonPressed, store.settingsPin != nil, policy.canStartBreak(at: now),
+               let open = ShieldState.openAppResponse {
+                store.shieldHandoff = ShieldHandoff(platform: platform, intent: .focusBreak)
+                completionHandler(open)
+            } else {
+                completionHandler(.close)
+            }
+            return
+        }
         switch action {
         case .primaryButtonPressed:
             if let open = ShieldState.openAppResponse {
@@ -60,10 +75,13 @@ final class ShieldActionExtension: ShieldActionDelegate {
         }
     }
 
+    /// An app shielded through a category a focus schedule picked.
     override func handle(action: ShieldAction,
                          for category: ActivityCategoryToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        completionHandler(.close)
+        let store = SharedStore()
+        guard ShieldState.policy(from: store).focusSession(at: .now) != nil else { return completionHandler(.close) }
+        handle(action, platform: nil, store: store, completionHandler: completionHandler)
     }
 
     private static func openRequest(for platform: Platform?) -> UNNotificationRequest {

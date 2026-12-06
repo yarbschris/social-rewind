@@ -14,6 +14,8 @@ public struct ShieldHandoff: Codable, Sendable, Equatable {
         case openBrowser
         /// The secondary button: start post mode (the app shows the countdown first).
         case postMode
+        /// The secondary button during a focus session: ask for the PIN and take a break.
+        case focusBreak
     }
 
     /// nil when the shielded token isn't in any saved selection: just open the app.

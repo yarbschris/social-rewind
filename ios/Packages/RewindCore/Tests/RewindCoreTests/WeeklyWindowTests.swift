@@ -128,32 +128,49 @@ private func at(_ h: Int, _ m: Int) -> TimeOfDay { TimeOfDay(hour: h, minute: m)
 }
 
 @Suite struct ActivityPlanTests {
-    @Test func everyDayWindowIsOneActivity() {
-        let daily = WeeklyWindow(start: TimeOfDay(hour: 12, minute: 0), end: TimeOfDay(hour: 12, minute: 30))
-        let plan = ActivityPlan.repeating(screenTime: [.instagram: PlatformScreenTime(unlockWindows: [daily])], platforms: [.instagram])
-        #expect(plan == [RepeatingActivity(name: "window.instagram.0.daily",
-                                           start: DateComponents(hour: 12, minute: 0),
-                                           end: DateComponents(hour: 12, minute: 30))])
+    let lunch = WeeklyWindow(start: TimeOfDay(hour: 12, minute: 0), end: TimeOfDay(hour: 12, minute: 30))
+
+    @Test func oneDailyActivityPerWindowWhateverItsDays() {
+        let weekdays = WeeklyWindow(start: TimeOfDay(hour: 9, minute: 5), end: TimeOfDay(hour: 17, minute: 0), weekdays: [2, 3, 4, 5, 6])
+        let plan = ActivityPlan.repeating(screenTime: [.instagram: PlatformScreenTime(unlockWindows: [weekdays])], platforms: [.instagram])
+        #expect(plan == [RepeatingActivity(name: "time.0905-1700",
+                                           start: DateComponents(hour: 9, minute: 5),
+                                           end: DateComponents(hour: 17, minute: 0))])
     }
 
-    @Test func someDaysIsOnePerWeekdayAndCrossesIntoTheNext() {
-        let saturdayNight = WeeklyWindow(start: TimeOfDay(hour: 23, minute: 0), end: TimeOfDay(hour: 1, minute: 0), weekdays: [1, 7])
+    @Test func overnightWindowsAreOneDailyActivity() {
+        let saturdayNight = WeeklyWindow(start: TimeOfDay(hour: 23, minute: 0), end: TimeOfDay(hour: 1, minute: 0), weekdays: [7])
         let plan = ActivityPlan.repeating(screenTime: [.instagram: PlatformScreenTime(unlockWindows: [saturdayNight])], platforms: [.instagram])
-        #expect(plan.map(\.name) == ["window.instagram.0.1", "window.instagram.0.7"])
-        #expect(plan[1].end.weekday == 1) // Saturday night ends on Sunday
+        #expect(plan.map(\.name) == ["time.2300-0100"])
+        #expect(plan[0].start.weekday == nil && plan[0].end.weekday == nil)
     }
 
-    @Test func platformsWithoutAnAppGetNone() {
-        let daily = WeeklyWindow(start: TimeOfDay(hour: 12, minute: 0), end: TimeOfDay(hour: 12, minute: 30))
-        #expect(ActivityPlan.repeating(screenTime: [.instagram: PlatformScreenTime(unlockWindows: [daily])], platforms: []).isEmpty)
+    @Test func sameTimesShareOneActivity() {
+        let weekend = WeeklyWindow(start: TimeOfDay(hour: 12, minute: 0), end: TimeOfDay(hour: 12, minute: 30), weekdays: [1, 7])
+        let focus = FocusSettings(schedules: [FocusSchedule(name: "Lunch", window: lunch)])
+        let plan = ActivityPlan.repeating(screenTime: [.instagram: PlatformScreenTime(unlockWindows: [lunch, weekend])],
+                                          focus: focus, platforms: [.instagram])
+        #expect(plan.map(\.name) == ["time.1200-1230"])
     }
 
-    @Test func worstCaseFitsTheLimit() {
-        // Three weekday-only windows: 15 activities, within the limit. More days than that can
-        // exceed it, so the app checks the count before saving.
-        let weekdays = WeeklyWindow(start: TimeOfDay(hour: 12, minute: 0), end: TimeOfDay(hour: 12, minute: 30), weekdays: [2, 3, 4, 5, 6])
-        let three = PlatformScreenTime(unlockWindows: [weekdays, weekdays, weekdays])
-        #expect(ActivityPlan.repeating(screenTime: [.instagram: three], platforms: [.instagram]).count == 15)
-        #expect(15 <= ActivityPlan.maxRepeating)
+    @Test func platformsWithoutAnAppGetNoneButFocusAlwaysDoes() {
+        #expect(ActivityPlan.repeating(screenTime: [.instagram: PlatformScreenTime(unlockWindows: [lunch])], platforms: []).isEmpty)
+        let focus = FocusSettings(schedules: [.work()])
+        #expect(ActivityPlan.repeating(screenTime: [:], focus: focus, platforms: []).map(\.name) == ["time.0900-1700"])
+    }
+
+    @Test func offAndInvalidSchedulesGetNone() {
+        var off = FocusSchedule.work()
+        off.enabled = false
+        var noDays = FocusSchedule.sleep()
+        noDays.window.weekdays = []
+        #expect(ActivityPlan.repeating(screenTime: [:], focus: FocusSettings(schedules: [off, noDays]), platforms: [.instagram]).isEmpty)
+    }
+
+    @Test func oldPrefixesAreStillStopped() {
+        for old in ["window.instagram.0.daily", "sleep.daily", "sleep.3", "time.0900-1700"] {
+            #expect(ActivityPlan.repeatingPrefixes.contains { old.hasPrefix($0) })
+        }
+        #expect(!ActivityPlan.repeatingPrefixes.contains { "post.instagram".hasPrefix($0) || FocusBreak.activity.hasPrefix($0) })
     }
 }

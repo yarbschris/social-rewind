@@ -34,8 +34,10 @@ public struct LockStatus: Equatable, Sendable {
         case locked
         /// Unlocked by one of the user's unlock windows.
         case unlockWindow
-        /// Locked by sleep mode, whatever else applies. `until` is when it ends.
-        case sleep
+        /// Locked by a focus schedule, whatever else applies. `name` is the session's label ("Work",
+        /// "Work, then Evening");
+        /// `until` is when the session ends. A PIN break doesn't change this: it never opens the app.
+        case focus(name: String)
         /// Unlocked for a while (sign-in or post mode).
         case temporary(TemporaryUnlock.Reason)
     }
@@ -59,7 +61,9 @@ public struct LockPolicy: Sendable {
     /// Platforms the user has switched "Lock the app" on for.
     public var lockedPlatforms: Set<Platform>
     public var screenTime: [Platform: PlatformScreenTime]
-    public var sleep: SleepSettings
+    public var focus: FocusSettings
+    /// A PIN break from the focus session, if one was taken. Only counts while a session runs.
+    public var focusBreak: FocusBreak?
     public var unlocks: [TemporaryUnlock]
     /// Post-mode time from sessions that have been taken out of `unlocks`.
     public var postModeUsage: BrowserUsage
@@ -67,23 +71,26 @@ public struct LockPolicy: Sendable {
 
     public init(lockedPlatforms: Set<Platform>,
                 screenTime: [Platform: PlatformScreenTime] = [:],
-                sleep: SleepSettings = SleepSettings(),
+                focus: FocusSettings = FocusSettings(),
+                focusBreak: FocusBreak? = nil,
                 unlocks: [TemporaryUnlock] = [],
                 postModeUsage: BrowserUsage = BrowserUsage(),
                 calendar: Calendar = .current) {
         self.lockedPlatforms = lockedPlatforms
         self.screenTime = screenTime
-        self.sleep = sleep
+        self.focus = focus
+        self.focusBreak = focusBreak
         self.unlocks = unlocks
         self.postModeUsage = postModeUsage
         self.calendar = calendar
     }
 
-    /// Precedence: sleep > temporary unlock (post mode, sign-in) > unlock window > locked.
-    /// Sleep mode locks every picked app, even one whose lock is off.
+    /// Precedence: focus > temporary unlock (post mode, sign-in) > unlock window > locked.
+    /// A focus session locks every picked app, even one whose lock is off, and a break doesn't
+    /// change that.
     public func status(for platform: Platform, at now: Date) -> LockStatus {
-        if let night = sleepInterval(at: now) {
-            return LockStatus(isLocked: true, reason: .sleep, until: night.end)
+        if let session = focusSession(at: now) {
+            return LockStatus(isLocked: true, reason: .focus(name: session.label), until: session.end)
         }
         guard lockedPlatforms.contains(platform) else { return LockStatus(isLocked: false, reason: .lockOff) }
         if let unlock = activeUnlock(for: platform, at: now) {
@@ -115,10 +122,10 @@ public struct LockPolicy: Sendable {
         unlocks.filter { $0.platform == platform && $0.isActive(at: now) }.max { $0.end < $1.end }
     }
 
-    /// Whether a post-mode session can start: not during sleep, the app is locked, post mode is on,
+    /// Whether a post-mode session can start: not during a focus session (break or not), the app is locked, post mode is on,
     /// no session is running, and at least a minute of the daily allowance is left.
     public func canStartPostMode(for platform: Platform, at now: Date) -> Bool {
-        sleepInterval(at: now) == nil
+        focusSession(at: now) == nil
             && lockedPlatforms.contains(platform)
             && screenTime[platform]?.postMode.enabled == true
             && !unlocks.contains { $0.platform == platform && $0.reason == .postMode && $0.isActive(at: now) }
@@ -151,8 +158,30 @@ public struct LockPolicy: Sendable {
         return max(0, TimeInterval(allowance * 60) - postModeUsedToday(for: platform, at: now))
     }
 
-    /// The sleep period in force, if any.
-    public func sleepInterval(at now: Date) -> DateInterval? { sleep.interval(containing: now, calendar: calendar) }
+    /// The focus session in force, if any.
+    public func focusSession(at now: Date) -> FocusSettings.Session? { focus.session(at: now, calendar: calendar) }
+
+    /// The break in force: taken, not over, and a session is still running. A break left over
+    /// from a schedule that was turned off or ended counts for nothing.
+    public func activeBreak(at now: Date) -> FocusBreak? {
+        guard let focusBreak, focusBreak.isActive(at: now), focusSession(at: now) != nil else { return nil }
+        return focusBreak
+    }
+
+    /// The session that keeps Social Rewind's filtered view closed: a running one, unless on a break.
+    public func browserFocus(at now: Date) -> FocusSettings.Session? {
+        activeBreak(at: now) == nil ? focusSession(at: now) : nil
+    }
+
+    /// Schedules whose extra apps are shielded now: the running ones, unless on a break.
+    public func schedulesLockingExtraApps(at now: Date) -> [UUID] {
+        browserFocus(at: now)?.schedules.map(\.id) ?? []
+    }
+
+    /// Whether a break can start now: a session is running and no break is.
+    public func canStartBreak(at now: Date) -> Bool {
+        focusSession(at: now) != nil && activeBreak(at: now) == nil
+    }
 
     /// Drops unlocks that have ended.
     public static func pruned(_ unlocks: [TemporaryUnlock], at now: Date) -> [TemporaryUnlock] {

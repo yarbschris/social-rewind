@@ -30,6 +30,9 @@ final class SharedStore {
         static let browserUsage = "browserUsage"
         static let postModeUsage = "postModeUsage"
         static let sleep = "sleep"
+        static let focus = "focus"
+        static let focusBreak = "focusBreak"
+        static func focusSelection(_ id: UUID) -> String { "focusSelection.\(id.uuidString)" }
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
         static let shieldHandoff = "shieldHandoff"
@@ -141,10 +144,29 @@ final class SharedStore {
     func screenTime(for platform: Platform) -> PlatformScreenTime { load(Key.screenTime(platform)) ?? PlatformScreenTime() }
     func setScreenTime(_ value: PlatformScreenTime, for platform: Platform) { save(value, Key.screenTime(platform)) }
 
-    /// Sleep mode, for every platform.
-    var sleep: SleepSettings {
-        get { load(Key.sleep) ?? SleepSettings() }
-        set { save(newValue, Key.sleep) }
+    /// Focus schedules, for every platform. Until the app first saves them, they come from sleep
+    /// mode as saved by an older build. The migration happens here, on read, so the extensions get
+    /// the same schedules even before the app is opened after the update.
+    var focus: FocusSettings {
+        get {
+            if let saved: FocusSettings = load(Key.focus) { return saved }
+            return FocusSettings(migrating: load(Key.sleep) ?? SleepSettings())
+        }
+        set { save(newValue, Key.focus) }
+    }
+
+    /// The PIN break from a focus session, if one was taken.
+    var focusBreak: FocusBreak? {
+        get { load(Key.focusBreak) }
+        set {
+            if let newValue { save(newValue, Key.focusBreak) } else { defaults.removeObject(forKey: Key.focusBreak) }
+        }
+    }
+
+    /// Extra apps, categories and websites a focus schedule locks. Tokens are opaque.
+    func focusSelection(for id: UUID) -> FamilyActivitySelection? { load(Key.focusSelection(id)) }
+    func setFocusSelection(_ selection: FamilyActivitySelection?, for id: UUID) {
+        if let selection { save(selection, Key.focusSelection(id)) } else { defaults.removeObject(forKey: Key.focusSelection(id)) }
     }
 
     /// Time-limited unlocks of native apps (sign-in). Written by the app only; the extensions read them.

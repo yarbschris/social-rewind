@@ -26,10 +26,20 @@ public enum Loosening {
         return lessOften(old.everyPosts, new.everyPosts) || lessOften(old.everyMinutes, new.everyMinutes)
     }
 
-    /// Sleep mode loosens when it stops covering any minute of the week it used to: turning it off,
-    /// shortening it, dropping a day or moving it.
-    public static func sleep(from old: SleepSettings, to new: SleepSettings) -> Bool {
-        !old.minutesOfWeek.subtracting(new.minutesOfWeek).isEmpty
+    /// Focus schedules loosen when any enabled schedule stops covering a minute of the week it
+    /// covered: deleting it, turning it off, shortening it, dropping a day or moving it. Judged per
+    /// schedule, not over their union, since each one can lock its own extra apps. Adding, turning
+    /// on, lengthening and renaming are free.
+    public static func focus(from old: FocusSettings, to new: FocusSettings) -> Bool {
+        old.schedules.contains { before in
+            let after = new.schedule(before.id)?.minutesOfWeek ?? IndexSet()
+            return !before.minutesOfWeek.subtracting(after).isEmpty
+        }
+    }
+
+    /// Taking anything out of a set of picked tokens (a schedule's extra apps).
+    public static func removesAny<T: Hashable>(from old: Set<T>, to new: Set<T>) -> Bool {
+        !old.isSubset(of: new)
     }
 
     /// Removing the daily limit, or raising it. Adding or lowering one doesn't.

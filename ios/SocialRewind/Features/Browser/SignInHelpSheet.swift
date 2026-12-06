@@ -51,8 +51,8 @@ struct SignInHelpSheet: View {
             if model.signInUnlocks.contains(platform) {
                 Text("\(platform.displayName) is unlocked. Approve the login there, then come back here. It locks again as soon as you return, or after 15 minutes.")
                 openAppButton
-            } else if let night = model.lockPolicy.sleepInterval(at: .now), model.isAppLocked(platform) {
-                Text("Sleep mode is on until \(LockCopy.moment(night.end)), so the \(platform.displayName) app can't be unlocked now. Try another way below.")
+            } else if let session = model.lockPolicy.focusSession(at: .now), model.isAppLocked(platform) {
+                Text("\(LockCopy.focus(session.label, until: session.end)) locks everything, so the \(platform.displayName) app can't be unlocked now. Try another way below.")
             } else if model.isAppLocked(platform) {
                 Button("Unlock \(platform.displayName) to approve") {
                     if model.settingsUnlocked { unlock() } else { enteringPin = true }

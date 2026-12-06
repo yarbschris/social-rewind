@@ -164,7 +164,7 @@ struct FocusScheduleEditor: View {
         case .custom: .custom()
         }
         // Keep one id for the draft, so switching presets doesn't make a new schedule each time.
-        draft = FocusSchedule(id: draft.id, name: fresh.name, window: fresh.window, enabled: true)
+        draft = FocusSchedule(id: draft.id, name: fresh.name, window: fresh.window, enabled: true, kind: fresh.kind)
     }
 
     private func presetButton(_ item: Preset) -> some View {

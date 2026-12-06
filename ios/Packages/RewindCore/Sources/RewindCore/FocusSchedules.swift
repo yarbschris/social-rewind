@@ -4,16 +4,23 @@ import Foundation
 /// Rewind's filtered view are locked, plus any extra apps the user picked for it. Replaces sleep
 /// mode (ADR 0017's successor, plan `docs/plans/focus-schedules.md`).
 public struct FocusSchedule: Codable, Sendable, Equatable, Identifiable {
+    /// Which starting point it was made from. Only picks its icon, so renaming it keeps the icon.
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+        case work, sleep, custom
+    }
+
     public var id: UUID
     public var name: String
     public var window: WeeklyWindow
     public var enabled: Bool
+    public var kind: Kind
 
-    public init(id: UUID = UUID(), name: String, window: WeeklyWindow, enabled: Bool = true) {
+    public init(id: UUID = UUID(), name: String, window: WeeklyWindow, enabled: Bool = true, kind: Kind = .custom) {
         self.id = id
         self.name = name
         self.window = window
         self.enabled = enabled
+        self.kind = kind
     }
 
     // Missing keys fall back to defaults, so schedules saved by an older build still load.
@@ -23,6 +30,15 @@ public struct FocusSchedule: Codable, Sendable, Equatable, Identifiable {
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Focus"
         window = try c.decode(WeeklyWindow.self, forKey: .window)
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        // Saved before schedules had a kind (or by a later build with a new one): judge by the
+        // migrated sleep id and the starting points' names.
+        kind = (try? c.decodeIfPresent(Kind.self, forKey: .kind)) ?? Self.guessKind(id: id, name: name)
+    }
+
+    static func guessKind(id: UUID, name: String) -> Kind {
+        if id == FocusSettings.migratedSleepID || name == "Sleep" { return .sleep }
+        if name == "Work" { return .work }
+        return .custom
     }
 
     /// The minutes of the week it covers (none when off).
@@ -31,16 +47,17 @@ public struct FocusSchedule: Codable, Sendable, Equatable, Identifiable {
     /// Starting points offered when adding a schedule.
     public static func work() -> FocusSchedule {
         FocusSchedule(name: "Work", window: WeeklyWindow(start: TimeOfDay(hour: 9, minute: 0), end: TimeOfDay(hour: 17, minute: 0),
-                                                        weekdays: [2, 3, 4, 5, 6]))
+                                                        weekdays: [2, 3, 4, 5, 6]), kind: .work)
     }
 
     public static func sleep() -> FocusSchedule {
-        FocusSchedule(name: "Sleep", window: WeeklyWindow(start: TimeOfDay(hour: 22, minute: 0), end: TimeOfDay(hour: 7, minute: 0)))
+        FocusSchedule(name: "Sleep", window: WeeklyWindow(start: TimeOfDay(hour: 22, minute: 0), end: TimeOfDay(hour: 7, minute: 0)),
+                      kind: .sleep)
     }
 
     public static func custom() -> FocusSchedule {
         FocusSchedule(name: "", window: WeeklyWindow(start: TimeOfDay(hour: 18, minute: 0), end: TimeOfDay(hour: 20, minute: 0),
-                                                    weekdays: []))
+                                                    weekdays: []), kind: .custom)
     }
 }
 
@@ -65,7 +82,8 @@ public struct FocusSettings: Codable, Sendable, Equatable {
 
     /// Sleep mode as a schedule named "Sleep", on or off as it was.
     public init(migrating sleep: SleepSettings) {
-        self.init(schedules: [FocusSchedule(id: Self.migratedSleepID, name: "Sleep", window: sleep.window, enabled: sleep.enabled)])
+        self.init(schedules: [FocusSchedule(id: Self.migratedSleepID, name: "Sleep", window: sleep.window, enabled: sleep.enabled,
+                                            kind: .sleep)])
     }
 
     public func schedule(_ id: UUID) -> FocusSchedule? { schedules.first { $0.id == id } }

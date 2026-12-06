@@ -148,4 +148,20 @@ import Testing
         let round = FocusSettings(schedules: [work, sleep])
         #expect(try JSONDecoder().decode(FocusSettings.self, from: JSONEncoder().encode(round)) == round)
     }
+
+    @Test func kindsComeFromTheStartingPointAndOlderSavesAreGuessed() throws {
+        #expect(FocusSchedule.work().kind == .work && FocusSchedule.sleep().kind == .sleep && FocusSchedule.custom().kind == .custom)
+        #expect(FocusSettings(migrating: SleepSettings()).schedules[0].kind == .sleep)
+        var renamed = FocusSchedule.work()
+        renamed.name = "Office"
+        #expect(try JSONDecoder().decode(FocusSchedule.self, from: JSONEncoder().encode(renamed)).kind == .work)
+        // Saved by the first focus build, without a kind.
+        let window = try String(data: JSONEncoder().encode(FocusSchedule.work().window), encoding: .utf8)!
+        func old(_ name: String) throws -> FocusSchedule.Kind {
+            try JSONDecoder().decode(FocusSchedule.self, from: Data(#"{"name":"\#(name)","enabled":true,"window":\#(window)}"#.utf8)).kind
+        }
+        #expect(try old("Work") == .work)
+        #expect(try old("Sleep") == .sleep)
+        #expect(try old("Gym") == .custom)
+    }
 }

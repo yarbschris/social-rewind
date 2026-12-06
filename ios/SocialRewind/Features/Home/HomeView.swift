@@ -362,7 +362,7 @@ private struct FocusNotice: View {
             .accessibilityElement(children: .combine)
         } else {
             StatusPill(text: "\(session.name) until \(LockCopy.moment(session.end, now: now)). Everything is locked.",
-                       systemImage: "moon.fill", kind: .neutral)
+                       systemImage: session.schedules.first?.kind.symbol ?? "moon.fill", kind: .neutral)
         }
     }
 }

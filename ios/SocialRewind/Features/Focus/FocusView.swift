@@ -91,6 +91,17 @@ struct FocusView: View {
     }
 }
 
+extension FocusSchedule.Kind {
+    /// Work: a briefcase, Sleep: a moon, Custom: a clock.
+    var symbol: String {
+        switch self {
+        case .work: "briefcase.fill"
+        case .sleep: "moon.fill"
+        case .custom: "clock.fill"
+        }
+    }
+}
+
 /// "3 apps, 1 category, 2 websites", or nil when nothing extra is picked.
 func extraAppsSummary(_ selection: FamilyActivitySelection?) -> String? {
     guard let selection else { return nil }
@@ -226,7 +237,7 @@ private struct FocusScheduleCard: View {
                 navigate(.focusSchedule(schedule.id))
             } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: schedule.window.crossesMidnight ? "moon.fill" : "briefcase.fill")
+                    Image(systemName: schedule.kind.symbol)
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)

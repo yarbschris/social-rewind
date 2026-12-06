@@ -1,6 +1,6 @@
 # Plan: focus schedules (replacing sleep mode)
 
-**Status:** planned (2026-12-06). Decisions from the maintainer are marked "decided".
+**Status:** built (2026-12-06), ADR 0018. The maintainer approved the design on a canvas. Waiting on the device checks in `docs/spikes/instagram-checklist.md`. Decisions from the maintainer are marked "decided".
 
 ## What exists today
 - **Sleep mode** (ADR 0014) is one weekly window (start, end, weekdays) in `SleepSettings`.

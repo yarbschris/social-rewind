@@ -1,6 +1,6 @@
 # 0014: Sleep mode locks everything at night
 
-**Status:** accepted (2026-12-01). Plan: [plans/screen-time-controls.md](../plans/screen-time-controls.md).
+**Status:** superseded by ADR 0018 (focus schedules), 2026-12-06. Plan: [plans/screen-time-controls.md](../plans/screen-time-controls.md).
 
 ## Context
 Late-night scrolling is the habit many users most want to break. Unlock windows and post mode both open things up, so a nightly lock has to override them.

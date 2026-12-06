@@ -41,7 +41,7 @@ No Screen Time equivalent. Options are an AccessibilityService (strict Google Pl
 ## Later features
 **Painless sign-in** (next): sign in before locking, a coach for each kind of Meta login check, a code-based backup method, and session health. See [plans/painless-sign-in.md](plans/painless-sign-in.md).
 
-**Screen Time controls** (🚧 built in PRs #35–#39; needs the device checks in `docs/spikes/instagram-checklist.md`): native apps locked by default with unlock windows, post mode (a timed unlock of the real app), sleep mode and daily time limits. See [plans/screen-time-controls.md](plans/screen-time-controls.md).
+**Screen Time controls** (🚧 built in PRs #35–#39; needs the device checks in `docs/spikes/instagram-checklist.md`): native apps locked by default with unlock windows, post mode (a timed unlock of the real app), sleep mode (now focus schedules, ADR 0018) and daily time limits. See [plans/screen-time-controls.md](plans/screen-time-controls.md).
 
 **More stats** (🚧 built, ADR 0017): a Posts viewed / Time spent switch, minutes per day (kept 60 days), posts a minute, "When you scroll" (weekday × time) and post mode history.
 
@@ -51,9 +51,11 @@ Idea: **count hidden posts and ads** ("31 suggested posts and 4 ads hidden"). It
 - It needs a way to tally removals in both worlds and send them in batches, without giving the page world a channel to native.
 - A simpler "Kept out" stat (blocked visits from `routeBlocked`) was built and dropped (ADR 0017): the filter already hides the links to blocked pages, so it almost never counted anything.
 
+**Focus schedules** (🚧 built, ADR 0018): any number of schedules, such as Work (Mon–Fri 9–5) and Sleep, replacing sleep mode. Each one locks the platforms plus any extra apps, categories or websites picked for it. A PIN gives a 15-minute break. See [plans/focus-schedules.md](plans/focus-schedules.md). Later: let the iPhone's own Focus turn a schedule on.
+
 Idea: **Threads support** (threads.com) as its own platform, instead of only hiding Instagram's link to it.
 
-**Block the platforms' websites in Safari** (🚧 built, ADR 0015). Websites picked with the app (instagram.com) are shielded under the same rules as the app. That covers unlock times, post mode and sleep mode. On device this blocks Safari and leaves Social Rewind's own web view alone.
+**Block the platforms' websites in Safari** (🚧 built, ADR 0015). Websites picked with the app (instagram.com) are shielded under the same rules as the app. That covers unlock times, post mode and focus schedules. On device this blocks Safari and leaves Social Rewind's own web view alone.
 - **Other browsers aren't covered, on purpose for now.** Someone regulating their own use could as easily delete Social Rewind as install another browser. Revisit with family mode.
 - An in-app browser for external links stays optional.
 

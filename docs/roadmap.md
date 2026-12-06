@@ -43,7 +43,13 @@ No Screen Time equivalent. Options are an AccessibilityService (strict Google Pl
 
 **Screen Time controls** (🚧 built in PRs #35–#39; needs the device checks in `docs/spikes/instagram-checklist.md`): native apps locked by default with unlock windows, post mode (a timed unlock of the real app), sleep mode and daily time limits. See [plans/screen-time-controls.md](plans/screen-time-controls.md).
 
-Weekly on-device stats.
+**More stats** (🚧 built, ADR 0017): a Posts viewed / Time spent switch, minutes per day (kept 60 days), posts a minute, "When you scroll" (weekday × time) and post mode history.
+
+Idea: **count hidden posts and ads** ("31 suggested posts and 4 ads hidden"). It isn't simple:
+- The filter only reports a hidden element (`ruleHit`) in debug builds, one message per element, and a re-rendered post would count again.
+- Most ads, suggested posts and Reels are removed from the network response by the page-world bundle, which has no bridge by design. So counting only what the DOM rules hide would undercount badly.
+- It needs a way to tally removals in both worlds and send them in batches, without giving the page world a channel to native.
+- A simpler "Kept out" stat (blocked visits from `routeBlocked`) was built and dropped (ADR 0017): the filter already hides the links to blocked pages, so it almost never counted anything.
 
 Idea: **Threads support** (threads.com) as its own platform, instead of only hiding Instagram's link to it.
 

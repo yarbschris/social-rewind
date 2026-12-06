@@ -1,6 +1,34 @@
 import Foundation
 
-/// The Stats tab's numbers for a week or a month ending today, from on-device `ViewStats`.
+/// One number per day and platform, for `StatsSummary`: posts viewed, or minutes in a browser.
+public struct DailySeries: Sendable, Equatable {
+    /// `ViewStats.dayKey` → platform rawValue → value.
+    public var days: [String: [String: Int]]
+    /// Per day, 24 hourly counts (posts only; empty for minutes).
+    public var hourly: [String: [Int]]
+    /// The first day with any record: where history starts.
+    public var firstDayKey: String?
+
+    public init(days: [String: [String: Int]], hourly: [String: [Int]] = [:], firstDayKey: String? = nil) {
+        self.days = days
+        self.hourly = hourly
+        self.firstDayKey = firstDayKey ?? days.keys.min()
+    }
+
+    /// Posts viewed.
+    public init(posts stats: ViewStats) {
+        self.init(days: stats.days.mapValues(\.counts), hourly: stats.days.mapValues(\.hourly), firstDayKey: stats.firstDayKey)
+    }
+
+    /// Whole minutes in a browser (or post mode), rounded down per platform.
+    public init(minutes usage: BrowserUsage) {
+        self.init(days: usage.days.mapValues { $0.mapValues { Int($0 / 60) } }, firstDayKey: usage.days.keys.min())
+    }
+
+    func total(_ key: String) -> Int? { days[key]?.values.reduce(0, +) }
+}
+
+/// The Stats tab's numbers for a week or a month ending today: posts viewed, or minutes.
 ///
 /// "History" starts on the first day anything was recorded. Days before it aren't counted at all:
 /// they'd only drag the average down. Today is shown but left out of the average, the streak and
@@ -43,12 +71,16 @@ public struct StatsSummary: Equatable, Sendable {
     public var byPlatform: [String: Int]
 
     public init(stats: ViewStats, range: Range, now: Date = .now, calendar: Calendar = .current) {
+        self.init(series: DailySeries(posts: stats), range: range, now: now, calendar: calendar)
+    }
+
+    public init(series: DailySeries, range: Range, now: Date = .now, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
-        let first = stats.firstDayKey
+        let first = series.firstDayKey
         func day(_ offset: Int) -> Day {
             let date = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
             let key = ViewStats.dayKey(for: date, calendar: calendar)
-            return Day(date: date, count: stats.day(key)?.total ?? 0, hasHistory: first.map { key >= $0 } ?? false)
+            return Day(date: date, count: series.total(key) ?? 0, hasHistory: first.map { key >= $0 } ?? false)
         }
         let n = range.rawValue
         days = (0..<n).reversed().map(day)
@@ -75,9 +107,9 @@ public struct StatsSummary: Equatable, Sendable {
         var hours = Array(repeating: 0, count: 24)
         var platforms: [String: Int] = [:]
         for d in days {
-            guard let record = stats.day(ViewStats.dayKey(for: d.date, calendar: calendar)) else { continue }
-            for (i, n) in record.hourly.prefix(24).enumerated() { hours[i] += n }
-            for (p, n) in record.counts { platforms[p, default: 0] += n }
+            let key = ViewStats.dayKey(for: d.date, calendar: calendar)
+            for (i, n) in (series.hourly[key] ?? []).prefix(24).enumerated() { hours[i] += n }
+            for (p, n) in series.days[key] ?? [:] { platforms[p, default: 0] += n }
         }
         byPlatform = platforms
         let windows: [Int] = (0..<24).map { hour in hours[hour] + hours[(hour + 1) % 24] }

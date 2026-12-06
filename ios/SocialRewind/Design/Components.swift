@@ -306,6 +306,8 @@ struct FlowLayout: Layout {
 struct SegmentedPicker<Value: Hashable>: View {
     let options: [(label: String, value: Value)]
     @Binding var selection: Value
+    /// Stretch the segments to the full width, with taller targets.
+    var fills = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -317,7 +319,7 @@ struct SegmentedPicker<Value: Hashable>: View {
                     Text(option.label)
                         .font(AppFont.text(14, .semibold))
                         .foregroundStyle(selected ? Palette.ink : Palette.secondary)
-                        .frame(minWidth: 64, minHeight: 36)
+                        .frame(minWidth: 64, maxWidth: fills ? .infinity : nil, minHeight: fills ? 44 : 36)
                         .padding(.horizontal, 4)
                         .background(selected ? Palette.segmentSelected : .clear,
                                     in: RoundedRectangle(cornerRadius: 9, style: .continuous))

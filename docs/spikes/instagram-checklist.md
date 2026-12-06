@@ -109,6 +109,14 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Sign-in help during sleep says the app can't be unlocked, instead of unlocking it.
 - [ ] The filtered browser shows *Sleep mode*.
 
+## More stats (ADR 0017)
+- [ ] The Posts viewed / Time spent switch changes the Today card, tiles and chart, and stays put after leaving the tab.
+- [ ] Time spent: today's minutes match "Today: N min here" under By platform. The last 7 days of time show straight away.
+- [ ] Today card: "Over N min of scrolling · about X posts a minute" looks right after a visit.
+- [ ] When you scroll: shows "N of 7 days so far" until a week of history, then the grid. The busiest slot reads sensibly.
+- [ ] Post mode card: shows with post mode on; bars match the minutes used; the dashed line sits at the allowance.
+- [ ] Dark mode and the largest text size don't clip anything.
+
 ## Open questions from the engine review (verify, don't assume)
 Each of these came from a reviewer's memory of Instagram, so it's as unverified as the original rules.
 - [x] **Swallowed `pushState`:** it does happen. The DM inbox back button pushes `/` and Instagram renders Home even when the push is swallowed. Reel taps from DMs push nothing, and comment and Reels taps rendered nothing. Modes now reload on a swallowed push. Normal-mode filters are still inert, so watch for other buttons that render anyway.

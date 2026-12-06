@@ -30,6 +30,13 @@ import Testing
         let session = FocusSettings(schedules: [work, evening, sleep]).session(at: at(16), calendar: cal)
         #expect(session?.end == at(7, day: 3)) // Work → Evening → Sleep
         #expect(session?.name == "Work")
+        #expect(session?.upcoming.map(\.name) == ["Evening", "Sleep"])
+        #expect(session?.label == "Work, then Evening, then Sleep")
+        #expect(session?.runningEnds[work.id] == at(17))
+        #expect(policy([work, evening]).status(for: .instagram, at: at(16)).reason == .focus(name: "Work, then Evening"))
+        // Once Evening runs, it's no longer "upcoming".
+        let later = FocusSettings(schedules: [work, evening]).session(at: at(18), calendar: cal)
+        #expect(later?.label == "Evening" && later?.upcoming.isEmpty == true)
         let both = FocusSettings(schedules: [work, FocusSchedule(name: "Meetings", window: WeeklyWindow(start: TimeOfDay(hour: 13, minute: 0),
                                                                                                          end: TimeOfDay(hour: 18, minute: 0)))])
         let overlap = both.session(at: at(14), calendar: cal)

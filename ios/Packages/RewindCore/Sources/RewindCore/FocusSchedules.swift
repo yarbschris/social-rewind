@@ -96,13 +96,26 @@ public struct FocusSettings: Codable, Sendable, Equatable {
     /// What's running now and until when. Overlapping or back-to-back schedules count as one
     /// session that ends with the last of them.
     public struct Session: Equatable, Sendable {
+        /// Running now.
         public var schedules: [FocusSchedule]
+        /// When everything unlocks: the end of the running schedules and any that follow on
+        /// without a gap.
         public var end: Date
         public var start: Date
+        /// Schedules that start before the session ends and carry it on, in order. Not running yet.
+        public var upcoming: [FocusSchedule] = []
+        /// When each running schedule's own occurrence ends (its extra apps unlock then).
+        public var runningEnds: [UUID: Date] = [:]
 
-        /// "Work", "Work and Sleep".
+        /// "Work", "Work and Sleep": what's running now.
         public var name: String {
             schedules.map(\.name).formatted(.list(type: .and))
+        }
+
+        /// What the session's `end` belongs to: "Work", or "Work, then Evening" when another
+        /// schedule follows on. Pair it with `end`.
+        public var label: String {
+            upcoming.isEmpty ? name : ([name] + upcoming.map(\.name)).joined(separator: ", then ")
         }
     }
 
@@ -110,13 +123,19 @@ public struct FocusSettings: Codable, Sendable, Equatable {
         let enabled = schedules.filter(\.enabled)
         let occurrences = enabled.compactMap { s in s.window.interval(containing: now, calendar: calendar).map { (s, $0) } }
         guard var end = occurrences.map(\.1.end).max(), let start = occurrences.map(\.1.start).min() else { return nil }
+        var upcoming: [FocusSchedule] = []
         // Follow schedules that start exactly as (or before) the session ends. Bounded.
         for _ in 0..<(enabled.count * 8) {
-            guard let later = enabled.compactMap({ $0.window.interval(containing: end, calendar: calendar)?.end }).max(),
-                  later > end else { break }
+            let next = enabled.compactMap { s in s.window.interval(containing: end, calendar: calendar).map { (s, $0) } }
+            guard let later = next.map(\.1.end).max(), later > end else { break }
+            for (s, _) in next.sorted(by: { $0.1.start < $1.1.start })
+            where !occurrences.contains(where: { $0.0.id == s.id }) && !upcoming.contains(where: { $0.id == s.id }) {
+                upcoming.append(s)
+            }
             end = later
         }
-        return Session(schedules: occurrences.map(\.0), end: end, start: start)
+        return Session(schedules: occurrences.map(\.0), end: end, start: start, upcoming: upcoming,
+                       runningEnds: Dictionary(occurrences.map { ($0.0.id, $0.1.end) }, uniquingKeysWith: max))
     }
 
     /// When the schedule next starts after `now`.

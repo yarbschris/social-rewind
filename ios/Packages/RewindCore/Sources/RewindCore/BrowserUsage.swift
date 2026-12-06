@@ -51,7 +51,7 @@ public enum BrowserAccess: Equatable, Sendable {
     /// closed (none during a break).
     public static func evaluate(dailyLimitMinutes: Int, usedToday: TimeInterval, focus: FocusSettings.Session? = nil,
                                 at now: Date, calendar: Calendar = .current) -> BrowserAccess {
-        if let focus { return .focus(name: focus.name, until: focus.end) }
+        if let focus { return .focus(name: focus.label, until: focus.end) }
         guard dailyLimitMinutes > 0 else { return .open(remaining: nil) }
         let remaining = TimeInterval(dailyLimitMinutes * 60) - usedToday
         if remaining > 0 { return .open(remaining: remaining) }

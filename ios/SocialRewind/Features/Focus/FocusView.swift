@@ -124,7 +124,8 @@ private struct RunningFocusCard: View {
             HStack {
                 pill
                 Spacer()
-                Text(session.name).font(AppFont.caption).foregroundStyle(Palette.Hero.secondary)
+                Text(session.label).font(AppFont.caption).foregroundStyle(Palette.Hero.secondary)
+                    .multilineTextAlignment(.trailing)
             }
             if let onBreak {
                 VStack(alignment: .leading, spacing: 4) {

@@ -219,7 +219,7 @@ private struct PlatformCard: View {
         if pause != nil {
             Button("End break now") { model.endFocusBreak() }
                 .buttonStyle(SecondaryButtonStyle(tint: .red))
-                .accessibilityHint("Locks everything again until \(session.name) ends.")
+                .accessibilityHint("Locks everything again until \(LockCopy.moment(session.end)).")
             Text(BuildFeatures.screenTime ? "The \(platform.displayName) app and post mode stay locked." : "")
                 .font(AppFont.caption).foregroundStyle(Palette.secondary)
         } else if model.settingsPin != nil {
@@ -361,7 +361,7 @@ private struct FocusNotice: View {
             .background(Palette.warningBackground, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
             .accessibilityElement(children: .combine)
         } else {
-            StatusPill(text: "\(session.name) until \(LockCopy.moment(session.end, now: now)). Everything is locked.",
+            StatusPill(text: "\(LockCopy.focus(session.label, until: session.end, now: now)). Everything is locked.",
                        systemImage: session.schedules.first?.kind.symbol ?? "moon.fill", kind: .neutral)
         }
     }

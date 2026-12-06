@@ -34,7 +34,8 @@ public struct LockStatus: Equatable, Sendable {
         case locked
         /// Unlocked by one of the user's unlock windows.
         case unlockWindow
-        /// Locked by a focus schedule, whatever else applies. `name` is the running schedules' names;
+        /// Locked by a focus schedule, whatever else applies. `name` is the session's label ("Work",
+        /// "Work, then Evening");
         /// `until` is when the session ends. A PIN break doesn't change this: it never opens the app.
         case focus(name: String)
         /// Unlocked for a while (sign-in or post mode).
@@ -89,7 +90,7 @@ public struct LockPolicy: Sendable {
     /// change that.
     public func status(for platform: Platform, at now: Date) -> LockStatus {
         if let session = focusSession(at: now) {
-            return LockStatus(isLocked: true, reason: .focus(name: session.name), until: session.end)
+            return LockStatus(isLocked: true, reason: .focus(name: session.label), until: session.end)
         }
         guard lockedPlatforms.contains(platform) else { return LockStatus(isLocked: false, reason: .lockOff) }
         if let unlock = activeUnlock(for: platform, at: now) {

@@ -22,7 +22,7 @@ enum LockCopy {
             if let until = status.until { return "App locked · opens \(moment(until, now: now))" }
             return "App locked"
         case .focus(let name):
-            if let until = status.until { return "\(name) until \(moment(until, now: now))" }
+            if let until = status.until { return focus(name, until: until, now: now) }
             return name
         case .unlockWindow, .temporary:
             if let until = status.until { return "App open until \(moment(until, now: now))" }
@@ -35,9 +35,14 @@ enum LockCopy {
         guard let until = status.until else { return nil }
         switch status.reason {
         case .locked: return "The app itself opens \(moment(until, now: now))."
-        case .focus(let name): return "\(name) until \(moment(until, now: now))."
+        case .focus(let name): return "\(focus(name, until: until, now: now))."
         default: return nil
         }
+    }
+
+    /// "Work until 5:00 PM", or "Work, then Evening, until 10:00 PM" for a session's label.
+    static func focus(_ label: String, until: Date, now: Date = .now) -> String {
+        "\(label)\(label.contains(", then ") ? "," : "") until \(moment(until, now: now))"
     }
 
     static func weekdays(_ days: Set<Int>, calendar: Calendar = .current) -> String {

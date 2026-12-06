@@ -127,9 +127,9 @@ struct PlatformBrowserView: View {
 
     @ViewBuilder private var content: some View {
         if case .focus(let name, let until) = access {
-            BrowserBlockedView(title: "\(name) until \(LockCopy.moment(until))",
+            BrowserBlockedView(title: LockCopy.focus(name, until: until),
                                systemImage: "moon.zzz",
-                               message: "\(platform.displayName) opens again when \(name) ends.",
+                               message: "\(platform.displayName) opens again then.",
                                close: { dismiss() },
                                takeBreak: model.canRequestFocusBreak ? { model.requestFocusBreak(reopening: platform) } : nil)
         } else if case .limitReached(let until) = access {

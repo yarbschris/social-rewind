@@ -12,7 +12,7 @@ struct PlatformBrowserView: View {
     @State private var webView: WKWebView?
     @State private var prepared = false
     @State private var showSignInHelp = false
-    /// Daily limit (and later sleep mode). Checked on open and every few seconds while open.
+    /// Daily limit and focus schedules. Checked on open and every few seconds while open.
     @State private var access: BrowserAccess = .open(remaining: nil)
     @State private var showLimitWarning = false
     @State private var warnedAboutLimit = false
@@ -126,11 +126,12 @@ struct PlatformBrowserView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if case .sleep(let until) = access {
-            BrowserBlockedView(title: "Sleep mode",
+        if case .focus(let name, let until) = access {
+            BrowserBlockedView(title: "\(name) until \(LockCopy.moment(until))",
                                systemImage: "moon.zzz",
-                               message: "\(platform.displayName) opens again \(LockCopy.moment(until)). Sleep well.",
-                               close: { dismiss() })
+                               message: "\(platform.displayName) opens again when \(name) ends.",
+                               close: { dismiss() },
+                               takeBreak: model.canRequestFocusBreak ? { model.requestFocusBreak(reopening: platform) } : nil)
         } else if case .limitReached(let until) = access {
             BrowserBlockedView(title: "Daily limit reached",
                                systemImage: "hourglass",
@@ -259,12 +260,14 @@ struct PlatformBrowserView: View {
     }
 }
 
-/// Shown instead of the page when the browser can't be used right now (daily limit, sleep mode).
+/// Shown instead of the page when the browser can't be used right now (daily limit, focus).
 struct BrowserBlockedView: View {
     let title: String
     let systemImage: String
     let message: String
     let close: () -> Void
+    /// During a focus session with a PIN set: ask for it and take a break.
+    var takeBreak: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 16) {
@@ -279,6 +282,9 @@ struct BrowserBlockedView: View {
             Text(message).font(AppFont.body).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
             Spacer()
             Button("Close", action: close).buttonStyle(PrimaryButtonStyle())
+            if let takeBreak {
+                Button("Take a break · needs PIN", action: takeBreak).buttonStyle(SecondaryButtonStyle())
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

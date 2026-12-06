@@ -41,6 +41,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         let name = appName ?? "This app"
         let now = Date.now
         let policy = ShieldState.policy()
+        if let session = policy.focusSession(at: now) {
+            return focus(session, appName: name, platform: platform, onBreak: policy.activeBreak(at: now))
+        }
         let note = platform.flatMap { LockCopy.shieldNote(policy.status(for: $0, at: now), now: now) }
         // The secondary button starts post mode where it can (ShieldActionExtension); otherwise it closes.
         let postMinutes: Int? = platform.flatMap { platform in
@@ -63,5 +66,37 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             primaryButtonBackgroundColor: Self.buttonColor,
             secondaryButtonLabel: ShieldConfiguration.Label(text: secondary, color: .label)
         )
+    }
+
+    /// During a focus session. The buttons are decided again when tapped (ShieldActionExtension),
+    /// since this text can be a little out of date.
+    private func focus(_ session: FocusSettings.Session, appName: String, platform: Platform?,
+                       onBreak: FocusBreak?) -> ShieldConfiguration {
+        let until = LockCopy.moment(session.end)
+        // On a break only the platforms' own apps are still shielded: their filtered view is open.
+        if let onBreak, let platform {
+            return ShieldConfiguration(
+                backgroundBlurStyle: .systemThickMaterial,
+                backgroundColor: .systemBackground,
+                icon: Self.icon,
+                title: ShieldConfiguration.Label(text: "Locked by \(session.name)", color: .label),
+                subtitle: ShieldConfiguration.Label(
+                    text: "On a break until \(LockCopy.moment(onBreak.end)). Open \(platform.displayName) in Social Rewind; the app itself stays locked until \(until).",
+                    color: .secondaryLabel),
+                primaryButtonLabel: ShieldConfiguration.Label(text: "Open in Social Rewind", color: Self.buttonTextColor),
+                primaryButtonBackgroundColor: Self.buttonColor,
+                secondaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: .label))
+        }
+        let subtitle = platform.map { "Until \(until). \($0.displayName) in Social Rewind is paused too. A break needs your PIN." }
+            ?? "\(appName) is in your \(session.name) schedule until \(until). A break needs your PIN."
+        return ShieldConfiguration(
+            backgroundBlurStyle: .systemThickMaterial,
+            backgroundColor: .systemBackground,
+            icon: Self.icon,
+            title: ShieldConfiguration.Label(text: "Locked by \(session.name)", color: .label),
+            subtitle: ShieldConfiguration.Label(text: subtitle, color: .secondaryLabel),
+            primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: Self.buttonTextColor),
+            primaryButtonBackgroundColor: Self.buttonColor,
+            secondaryButtonLabel: ShieldConfiguration.Label(text: "Take a break", color: .label))
     }
 }

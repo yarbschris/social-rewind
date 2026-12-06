@@ -9,6 +9,14 @@ enum ShieldState {
     /// ManagedSettingsStore.Name isn't Sendable, so it can't be a static let under Swift 6.
     static var storeName: ManagedSettingsStore.Name { ManagedSettingsStore.Name("socialRewind") }
 
+    /// A second store for focus schedules' extra apps, so going over Screen Time's per-store limit
+    /// there can never undo the platforms' own shields.
+    static var focusStoreName: ManagedSettingsStore.Name { ManagedSettingsStore.Name("socialRewindFocus") }
+
+    /// Screen Time shields at most 50 apps, 50 websites and 50 categories per store; past that it
+    /// reportedly shields nothing at all. Extra apps are cut to this.
+    static let maxTokens = 50
+
     /// DeviceActivity names for "unlock to approve a sign-in" are this prefix plus the platform.
     static let signInActivityPrefix = "signin."
 
@@ -23,7 +31,8 @@ enum ShieldState {
     static func policy(from store: SharedStore = SharedStore()) -> LockPolicy {
         LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),
                    screenTime: Dictionary(uniqueKeysWithValues: Platform.allCases.map { ($0, store.screenTime(for: $0)) }),
-                   sleep: store.sleep,
+                   focus: store.focus,
+                   focusBreak: store.focusBreak,
                    unlocks: store.temporaryUnlocks,
                    postModeUsage: store.postModeUsage)
     }
@@ -46,5 +55,24 @@ enum ShieldState {
         let managed = ManagedSettingsStore(named: storeName)
         managed.shield.applications = apps.isEmpty ? nil : apps
         managed.shield.webDomains = websites.isEmpty ? nil : websites
+        applyFocus(policy: policy, store: store, at: now)
+    }
+
+    /// The running schedules' extra apps, unless on a break.
+    private static func applyFocus(policy: LockPolicy, store: SharedStore, at now: Date) {
+        var apps = Set<ApplicationToken>()
+        var categories = Set<ActivityCategoryToken>()
+        var websites = Set<WebDomainToken>()
+        for id in policy.schedulesLockingExtraApps(at: now) {
+            guard let selection = store.focusSelection(for: id) else { continue }
+            apps.formUnion(selection.applicationTokens)
+            categories.formUnion(selection.categoryTokens)
+            websites.formUnion(selection.webDomainTokens)
+        }
+        let managed = ManagedSettingsStore(named: focusStoreName)
+        managed.shield.applications = apps.isEmpty ? nil : Set(apps.prefix(maxTokens))
+        managed.shield.applicationCategories = categories.isEmpty ? nil : .specific(Set(categories.prefix(maxTokens)))
+        managed.shield.webDomains = websites.isEmpty ? nil : Set(websites.prefix(maxTokens))
+        managed.shield.webDomainCategories = categories.isEmpty ? nil : .specific(Set(categories.prefix(maxTokens)))
     }
 }

@@ -16,6 +16,8 @@ final class AppModel {
     private(set) var rulePacks: [Platform: LoadedRulePack] = [:]
     private(set) var settings: [Platform: PlatformSettings] = [:]
     private(set) var selections: [Platform: FamilyActivitySelection] = [:]
+    /// Each focus schedule's extra apps, by schedule id.
+    private(set) var focusSelections: [UUID: FamilyActivitySelection] = [:]
     private(set) var lockedPlatforms: Set<Platform> = []
     private(set) var stats: ViewStats
     /// Time in each filtered browser per day, for daily limits.
@@ -58,8 +60,10 @@ final class AppModel {
     private(set) var temporaryUnlocks: [TemporaryUnlock] = []
     /// Each platform's unlock windows. Change through the setters, which ask for the PIN when loosening.
     private(set) var screenTime: [Platform: PlatformScreenTime] = [:]
-    /// Sleep mode, for every platform. Change through `setSleep`.
-    private(set) var sleep: SleepSettings
+    /// Focus schedules, for every platform. Change through `saveFocusSchedule` and friends.
+    private(set) var focus: FocusSettings
+    /// The PIN break from a focus session, if one was taken.
+    private(set) var focusBreak: FocusBreak?
     /// Why the last schedule change couldn't be registered with Screen Time, if it couldn't.
     private(set) var scheduleProblem: String?
     @ObservationIgnored private var wasInBackground = false
@@ -90,7 +94,11 @@ final class AppModel {
         stats = store.stats
         browserUsage = store.browserUsage
         postModeUsage = store.postModeUsage
-        sleep = store.sleep
+        focus = store.focus
+        focusBreak = store.focusBreak
+        for schedule in focus.schedules {
+            focusSelections[schedule.id] = store.focusSelection(for: schedule.id)
+        }
         lastRuleRefresh = store.lastRuleRefresh
         for platform in Platform.allCases where platform.isAvailable {
             if let pack = RulePackLoader.load(platform) {
@@ -359,7 +367,7 @@ final class AppModel {
     func browserAccess(_ platform: Platform, at now: Date = .now) -> BrowserAccess {
         BrowserAccess.evaluate(dailyLimitMinutes: screenTime(for: platform).dailyLimitMinutes,
                                usedToday: usedToday(platform, at: now),
-                               sleep: sleep.interval(containing: now, calendar: .current), at: now)
+                               focus: lockPolicy.browserFocus(at: now), at: now)
     }
 
     /// Leaving the app stops the clock on any open browser.
@@ -380,10 +388,13 @@ final class AppModel {
     func consumeShieldHandoff() {
         guard let handoff = store.shieldHandoff else { return }
         store.shieldHandoff = nil
-        guard handoff.isFresh(), let platform = handoff.platform else { return }
+        guard handoff.isFresh() else { return }
+        if handoff.intent == .focusBreak { return requestFocusBreak() }
+        guard let platform = handoff.platform else { return }
         switch handoff.intent {
         case .openBrowser: handle(url: DeepLink.open(platform).url)
         case .postMode: requestPostMode(platform)
+        case .focusBreak: break
         }
     }
 
@@ -430,6 +441,10 @@ final class AppModel {
     private func refreshShields(at now: Date = .now) {
         let live = LockPolicy.pruned(temporaryUnlocks, at: now)
         if live != temporaryUnlocks { saveUnlocks(live, at: now) }
+        if let pause = focusBreak, pause.end <= now {
+            focusBreak = nil
+            store.focusBreak = nil
+        }
         guard BuildFeatures.screenTime else { return }
         ShieldState.apply(from: store, at: now)
     }
@@ -450,7 +465,7 @@ final class AppModel {
     }
 
     var lockPolicy: LockPolicy {
-        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, sleep: sleep,
+        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, focus: focus, focusBreak: focusBreak,
                    unlocks: temporaryUnlocks, postModeUsage: postModeUsage)
     }
 
@@ -498,46 +513,165 @@ final class AppModel {
         }
     }
 
-    /// Turning sleep mode on or lengthening it is free; turning it off, shortening or moving it needs the PIN.
-    func setSleep(_ new: SleepSettings) {
-        let old = sleep
+    // MARK: Focus schedules
+
+    /// Saves focus schedules. Adding, turning on and lengthening are free; turning off, shortening,
+    /// moving or deleting an enabled schedule needs the PIN (`Loosening.focus`).
+    func setFocus(_ new: FocusSettings) {
+        let old = focus
         guard new != old else { return }
-        guarded(loosens: Loosening.sleep(from: old, to: new), "Turning off or shortening sleep mode needs your settings PIN.",
-                undo: { $0.sleep = old }) { model in
-            model.sleep = new
-            model.store.sleep = new
+        guarded(loosens: Loosening.focus(from: old, to: new), "Turning off, shortening or deleting a focus schedule needs your settings PIN.",
+                undo: { $0.focus = old }) { model in
+            model.focus = new
+            model.store.focus = new
             model.syncSchedules()
             model.applyShields()
         }
     }
 
+    /// Turns a schedule on or off.
+    func setFocusEnabled(_ enabled: Bool, for id: UUID) {
+        var new = focus
+        guard let index = new.schedules.firstIndex(where: { $0.id == id }) else { return }
+        new.schedules[index].enabled = enabled
+        setFocus(new)
+    }
+
+    /// Adds or replaces a schedule and its extra apps together, so one PIN covers both. Taking apps
+    /// out of an enabled schedule needs the PIN too.
+    func saveFocusSchedule(_ schedule: FocusSchedule, extraApps: FamilyActivitySelection) {
+        var new = focus
+        if let index = new.schedules.firstIndex(where: { $0.id == schedule.id }) {
+            new.schedules[index] = schedule
+        } else {
+            new.schedules.append(schedule)
+        }
+        let oldApps = focusSelections[schedule.id] ?? FamilyActivitySelection()
+        let wasEnabled = focus.schedule(schedule.id)?.enabled == true
+        let removesApps = wasEnabled && (Loosening.removesAny(from: oldApps.applicationTokens, to: extraApps.applicationTokens)
+            || Loosening.removesAny(from: oldApps.categoryTokens, to: extraApps.categoryTokens)
+            || Loosening.removesAny(from: oldApps.webDomainTokens, to: extraApps.webDomainTokens))
+        let oldFocus = focus
+        guarded(loosens: removesApps || Loosening.focus(from: oldFocus, to: new),
+                "Shortening a focus schedule, or taking apps out of it, needs your settings PIN.",
+                undo: { $0.focus = oldFocus }) { model in
+            model.focusSelections[schedule.id] = extraApps
+            model.store.setFocusSelection(extraApps, for: schedule.id)
+            model.focus = new
+            model.store.focus = new
+            model.syncSchedules()
+            model.applyShields()
+        }
+    }
+
+    func deleteFocusSchedule(_ id: UUID) {
+        var new = focus
+        new.schedules.removeAll { $0.id == id }
+        let old = focus
+        guarded(loosens: Loosening.focus(from: old, to: new), "Deleting a focus schedule needs your settings PIN.",
+                undo: { $0.focus = old }) { model in
+            model.focus = new
+            model.store.focus = new
+            model.focusSelections[id] = nil
+            model.store.setFocusSelection(nil, for: id)
+            model.syncSchedules()
+            model.applyShields()
+        }
+    }
+
+    /// Whether these schedules would still fit Screen Time's activity limit.
+    func focusFits(_ new: FocusSettings) -> Bool {
+        plannedActivities(screenTime: screenTime, focus: new).count <= ActivityPlan.maxRepeating
+    }
+
+    /// Asks for the PIN, then starts a break. Always asks, even just after the PIN was entered, and
+    /// needs a PIN to exist. A browser showing "Work until 5:00 PM" closes first (the PIN sheet
+    /// can't show over it) and opens again once the break starts.
+    func requestFocusBreak(reopening platform: Platform? = nil) {
+        guard settingsPin != nil, lockPolicy.canStartBreak(at: .now) else { return }
+        let name = lockPolicy.focusSession(at: .now)?.name ?? "focus"
+        let reason = "A \(FocusSettings.breakMinutes)-minute break from \(name) opens Social Rewind and the apps it locks. The \(Platform.instagram.displayName) app and post mode stay locked."
+        let ask = { [weak self] in
+            self?.requirePin(reason) { model in
+                guard model.startFocusBreak() else { return }
+                if let platform { model.openPlatform = platform }
+            }
+        }
+        if openPlatform != nil {
+            openPlatform = nil
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(600))
+                ask()
+            }
+        } else {
+            ask()
+        }
+    }
+
+    /// Whether a break could be asked for now (a session runs, none is on, and there's a PIN).
+    var canRequestFocusBreak: Bool { settingsPin != nil && lockPolicy.canStartBreak(at: .now) }
+
+    /// Starts the Screen Time activities that end the break first, and takes no break if none starts.
+    @discardableResult
+    private func startFocusBreak(at now: Date = .now) -> Bool {
+        guard let session = lockPolicy.focusSession(at: now), lockPolicy.canStartBreak(at: now) else { return false }
+        let pause = FocusBreak.starting(at: now, sessionEnd: session.end)
+        let minutes = Int((pause.end.timeIntervalSince(now) / 60).rounded(.up))
+        let schedule = PostModeSchedule(start: now, minutes: minutes)
+        var started = false
+        do {
+            try ActivityScheduler.startOneOff(FocusBreak.activity, from: schedule.main.start, to: schedule.main.end)
+            started = true
+        } catch {
+            log.error("Focus break interval not started: \(error.localizedDescription, privacy: .public)")
+        }
+        if let backup = schedule.backup {
+            do {
+                try ActivityScheduler.startOneOff(FocusBreak.backupActivity, from: backup.start, to: backup.end)
+                started = true
+            } catch {
+                log.error("Focus break backup not started: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        guard started || !BuildFeatures.screenTime else { return false }
+        focusBreak = pause
+        store.focusBreak = pause
+        applyShields()
+        FocusBreakNotifications.schedule(name: session.name, end: pause.end, now: now)
+        return true
+    }
+
+    /// Ends a break early. Never needs the PIN.
+    func endFocusBreak() {
+        ActivityScheduler.stop([FocusBreak.activity, FocusBreak.backupActivity])
+        FocusBreakNotifications.cancel()
+        focusBreak = nil
+        store.focusBreak = nil
+        applyShields()
+    }
+
     /// The repeating Screen Time activities the current settings need.
-    private func plannedActivities(screenTime: [Platform: PlatformScreenTime], sleep: SleepSettings) -> [RepeatingActivity] {
-        ActivityPlan.repeating(screenTime: screenTime, sleep: sleep, platforms: Set(Platform.allCases.filter(hasApp)))
+    private func plannedActivities(screenTime: [Platform: PlatformScreenTime], focus: FocusSettings) -> [RepeatingActivity] {
+        ActivityPlan.repeating(screenTime: screenTime, focus: focus, platforms: Set(Platform.allCases.filter(hasApp)))
     }
 
     /// Whether these windows would still fit Screen Time's activity limit.
     func unlockWindowsFit(_ windows: [WeeklyWindow], for platform: Platform) -> Bool {
         var proposed = screenTime
         proposed[platform, default: PlatformScreenTime()].unlockWindows = windows
-        return plannedActivities(screenTime: proposed, sleep: sleep).count <= ActivityPlan.maxRepeating
-    }
-
-    /// Whether this sleep schedule would still fit Screen Time's activity limit.
-    func sleepFits(_ new: SleepSettings) -> Bool {
-        plannedActivities(screenTime: screenTime, sleep: new).count <= ActivityPlan.maxRepeating
+        return plannedActivities(screenTime: proposed, focus: focus).count <= ActivityPlan.maxRepeating
     }
 
     /// Registers the schedules' Screen Time activities. Without `force`, only when what's monitored
     /// doesn't match (on launch).
     func syncSchedules(force: Bool = true) {
         guard BuildFeatures.screenTime else { return }
-        let planned = plannedActivities(screenTime: screenTime, sleep: sleep)
+        let planned = plannedActivities(screenTime: screenTime, focus: focus)
         if !force, ActivityScheduler.isInSync(planned, prefixes: ActivityPlan.repeatingPrefixes) { return }
         let errors = ActivityScheduler.sync(planned, replacing: ActivityPlan.repeatingPrefixes)
         if let error = errors.first {
             log.error("Schedules not registered: \(error.localizedDescription, privacy: .public)")
-            scheduleProblem = "Screen Time didn't accept every schedule (\(error.localizedDescription)). Try fewer unlock times."
+            scheduleProblem = "Screen Time didn't accept every schedule (\(error.localizedDescription)). Try fewer unlock times or focus schedules."
         } else {
             scheduleProblem = nil
         }
@@ -564,8 +698,8 @@ final class AppModel {
     /// first and stays locked if that fails. Callers check the settings PIN first.
     func unlockForSignIn(_ platform: Platform) -> Bool {
         let now = Date.now
-        // Sleep mode outranks every unlock, so the app would stay shielded anyway.
-        guard isAppLocked(platform), lockPolicy.sleepInterval(at: now) == nil else { return false }
+        // A focus session outranks every unlock, so the app would stay shielded anyway.
+        guard isAppLocked(platform), lockPolicy.focusSession(at: now) == nil else { return false }
         let end = now.addingTimeInterval(16 * 60) // Screen Time intervals must be at least 15 minutes long.
         do {
             try ActivityScheduler.startOneOff(ShieldState.signInActivity(for: platform), from: now, to: end)

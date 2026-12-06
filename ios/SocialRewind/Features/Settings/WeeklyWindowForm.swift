@@ -1,7 +1,7 @@
 import RewindCore
 import SwiftUI
 
-/// Edits a start time, an end time and weekdays. Used for unlock times and sleep mode.
+/// Edits a start time, an end time and weekdays. Used for unlock times.
 ///
 /// Saving may wait for the settings PIN, so the form stays open until `isSaved` reports the
 /// change has landed, then closes itself. Cancelling the PIN leaves the form open with the draft.

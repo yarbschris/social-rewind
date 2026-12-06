@@ -54,8 +54,10 @@ struct WeeklyWindowForm: View {
                 }
             }
         }
+        .themedForm()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Palette.background, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {

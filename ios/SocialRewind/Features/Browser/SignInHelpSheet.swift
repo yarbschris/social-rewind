@@ -26,8 +26,10 @@ struct SignInHelpSheet: View {
                     Text("Or use another method")
                 }
             }
+            .themedForm()
             .navigationTitle("Sign-in help")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Palette.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

@@ -41,7 +41,7 @@ struct SettingsPinView: View {
         Card(spacing: 14) {
             StatusHeader(icon: "lock", title: "PIN is on",
                          subtitle: pin.length.map { "\($0) digits" } ?? "4 to 6 digits", active: true)
-            Text("Loosening a restriction asks for it. Making things stricter never does. After the right PIN, settings stay open for \(Int(SettingsPin.unlockDuration / 60)) minutes, or until you leave the app.")
+            Text("Loosening a restriction asks for it. Making things stricter never does. After the right PIN, settings stay open for \(Int(SettingsPin.unlockDuration / 60)) minutes, or until you leave the app. Changing or turning off the PIN asks every time.")
                 .font(AppFont.body).foregroundStyle(Palette.secondary)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -60,17 +60,14 @@ struct SettingsPinView: View {
         }
     }
 
+    /// Always asks for the current PIN, even right after it was entered.
     private func changePin() {
-        if model.settingsUnlocked {
-            settingUp = true
-        } else {
-            model.guarded(loosens: true, "Enter your current PIN to change it.") { _ in
-                // Let the PIN prompt finish closing: a sheet presented while another is still
-                // dismissing can be dropped.
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(600))
-                    settingUp = true
-                }
+        model.requirePin("Enter your current PIN to change it.") { _ in
+            // Let the PIN prompt finish closing: a sheet presented while another is still
+            // dismissing can be dropped.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(600))
+                settingUp = true
             }
         }
     }

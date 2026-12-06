@@ -4,7 +4,7 @@
 - ADR 0005's "entry looks like the iOS passcode screen" and "PIN Options";
 - ADR 0016's note that the PIN screen keeps system controls.
 
-The PIN rules in ADR 0005 are unchanged: what counts as loosening, 5 tries then a one-minute pause, the 24-hour reset, and hash-only storage.
+The PIN rules in ADR 0005 are unchanged (what counts as loosening, 5 tries then a one-minute pause, the 24-hour reset, and hash-only storage), with one exception: changing or turning off the PIN now always asks for it.
 
 ## Context
 After the redesign (ADR 0016), the PIN screens were the last ones still in the iOS passcode style. They had round grey keys with letters under the digits, a system `Form` for the settings screen, and a hidden "PIN Options" dialog for choosing 4 or 6 digits. They looked like a different app, and the haptics were thin:
@@ -43,6 +43,10 @@ The screens were designed on a canvas the maintainer kept out of the repo, as wi
   - Changing the 4 or 6 digit choice gives a selection tick.
   - With Reduce Motion, the shake is skipped but the buzz still plays.
 - **Shared code:** `PasscodeResult.settingsPin(_:)` turns a `SettingsPin.Attempt` into the keypad result and the warning text, for both the prompt and sign-in help.
+
+- **Changing or turning off the PIN always asks for it** (`AppModel.requirePin`), even in the 5 minutes after a correct PIN.
+  - Other loosening changes still go through in that window, as ADR 0005 says.
+  - The maintainer asked for this on 2026-12-06. A phone handed over just after the PIN was typed shouldn't be enough to remove or replace it.
 
 ## Consequences
 - No change to RewindCore or to what's stored.

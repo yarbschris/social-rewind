@@ -185,6 +185,14 @@ final class AppModel {
         }
     }
 
+    /// Always asks for the PIN when one is set, even within the few minutes after it was entered.
+    /// For changing or turning off the PIN itself, so an unlocked phone handed over for a moment
+    /// isn't enough to remove it.
+    func requirePin(_ reason: String, _ action: @escaping (AppModel) -> Void) {
+        guard settingsPin != nil else { return action(self) }
+        pinPrompt = PinPrompt(reason: reason) { [weak self] in if let self { action(self) } }
+    }
+
     /// Checks the PIN for the pending prompt; on success, unlocks for a few minutes and runs it.
     func enterPin(_ pin: String) -> SettingsPin.Attempt {
         guard var lock = settingsPin else { return .correct }
@@ -200,7 +208,7 @@ final class AppModel {
         return result
     }
 
-    /// Turns the PIN on, or changes it. Changing an existing PIN goes through `guarded` first.
+    /// Turns the PIN on, or changes it. Changing an existing PIN goes through `requirePin` first.
     @discardableResult
     func setPin(_ pin: String) -> Bool {
         guard let lock = SettingsPin(pin: pin) else { return false }
@@ -211,7 +219,7 @@ final class AppModel {
     }
 
     func removePin() {
-        guarded(loosens: true, "Turning off the settings PIN needs the PIN.") { model in
+        requirePin("Turning off the settings PIN needs the PIN.") { model in
             model.settingsPin = nil
             model.store.settingsPin = nil
             model.unlockedUntil = nil

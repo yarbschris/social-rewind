@@ -40,7 +40,8 @@ final class ShieldActionExtension: ShieldActionDelegate {
         // from the label, which may be out of date. On a break, a platform's shield still offers
         // its filtered view (the normal buttons below), since that's open.
         if policy.focusSession(at: now) != nil, !(platform != nil && policy.activeBreak(at: now) != nil) {
-            if action == .secondaryButtonPressed, policy.canStartBreak(at: now), let open = ShieldState.openAppResponse {
+            if action == .secondaryButtonPressed, store.settingsPin != nil, policy.canStartBreak(at: now),
+               let open = ShieldState.openAppResponse {
                 store.shieldHandoff = ShieldHandoff(platform: platform, intent: .focusBreak)
                 completionHandler(open)
             } else {

@@ -87,8 +87,11 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
                 primaryButtonBackgroundColor: Self.buttonColor,
                 secondaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: .label))
         }
-        let subtitle = platform.map { "Until \(until). \($0.displayName) in Social Rewind is paused too. A break needs your PIN." }
-            ?? "\(appName) is in your \(session.name) schedule until \(until). A break needs your PIN."
+        // Breaks need the settings PIN; without one, only Close.
+        let canBreak = SharedStore().settingsPin != nil && onBreak == nil
+        let breakNote = canBreak ? " A break needs your PIN." : ""
+        let subtitle = platform.map { "Until \(until). \($0.displayName) in Social Rewind is paused too.\(breakNote)" }
+            ?? "\(appName) is in your \(session.name) schedule until \(until).\(breakNote)"
         return ShieldConfiguration(
             backgroundBlurStyle: .systemThickMaterial,
             backgroundColor: .systemBackground,
@@ -97,6 +100,6 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             subtitle: ShieldConfiguration.Label(text: subtitle, color: .secondaryLabel),
             primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: Self.buttonTextColor),
             primaryButtonBackgroundColor: Self.buttonColor,
-            secondaryButtonLabel: ShieldConfiguration.Label(text: "Take a break", color: .label))
+            secondaryButtonLabel: canBreak ? ShieldConfiguration.Label(text: "Take a break", color: .label) : nil)
     }
 }

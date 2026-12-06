@@ -19,6 +19,7 @@ struct FocusScheduleEditor: View {
     @State private var saving = false
     @State private var deleting = false
     @State private var preset = Preset.work
+    @State private var screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
 
     enum Preset: CaseIterable { case work, sleep, custom }
 
@@ -54,25 +55,39 @@ struct FocusScheduleEditor: View {
 
             Section {
                 HStack {
-                    RowLabel(title: "\(Platform.instagram.displayName)", subtitle: "The app and Social Rewind's view")
+                    RowLabel(title: "\(Platform.instagram.displayName)",
+                             subtitle: BuildFeatures.screenTime ? "The app and Social Rewind's view" : "In Social Rewind")
                     Spacer()
                     Text("Always").font(AppFont.caption).foregroundStyle(Palette.secondary)
                 }
-                Button {
-                    showPicker = true
-                } label: {
-                    HStack {
-                        RowLabel(title: "Also lock", subtitle: extraAppsSummary(extra) ?? "None")
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.chevron)
+                if BuildFeatures.screenTime {
+                    if screenTimeStatus == .approved {
+                        Button {
+                            showPicker = true
+                        } label: {
+                            HStack {
+                                RowLabel(title: "Also lock", subtitle: extraAppsSummary(extra) ?? "None")
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.chevron)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button("Allow Screen Time access to lock other apps") {
+                            Task {
+                                try? await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+                                screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
+                            }
+                        }
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             } header: {
                 Text("Locks")
             } footer: {
-                Text("Pick any apps, categories like Games, or websites. Social Rewind can't see which ones you chose. They open during a break.")
+                if BuildFeatures.screenTime {
+                    Text("Pick any apps, categories like Games, or websites. Social Rewind can't see which ones you chose. They open during a break.")
+                }
             }
 
             if model.settingsPin == nil {
@@ -80,7 +95,7 @@ struct FocusScheduleEditor: View {
                     NavigationLink {
                         SettingsPinView()
                     } label: {
-                        RowLabel(title: "Set a settings PIN", subtitle: "Breaks from a schedule need one.")
+                        RowLabel(title: "Set a settings PIN", subtitle: "Needed for focus schedules: without one, anyone could turn a schedule off or take a break.")
                     }
                 }
             }
@@ -187,6 +202,9 @@ struct FocusScheduleEditor: View {
     private var isDeleted: Bool { id.map { model.focus.schedule($0) == nil } ?? false }
 
     private var problem: String? {
+        if model.settingsPin == nil, id == nil || model.focus.schedule(draft.id) == nil {
+            return "Set a settings PIN first."
+        }
         if trimmed.name.isEmpty { return "Give it a name." }
         if let text = WeeklyWindowForm.text(for: draft.window.problem) { return text }
         var proposed = model.focus

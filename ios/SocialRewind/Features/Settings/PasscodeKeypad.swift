@@ -26,7 +26,7 @@ enum PasscodeResult {
 }
 
 /// The PIN screen in the redesign's style: an icon tile, a title, a box per digit, and a number
-/// pad of white keys on the warm background (ADR 0017).
+/// pad of white keys on the warm background that flash blue when tapped (ADR 0017).
 ///
 /// With `length` set it submits as soon as that many digits are in. Without one (a PIN saved
 /// before its length was recorded) it shows an OK key once 4 digits are in, and the boxes past
@@ -50,6 +50,10 @@ struct PasscodeEntry<Accessory: View, Footer: View>: View {
     @State private var shakes = 0
     @State private var accepted = false
     @State private var haptics = PasscodeHaptics()
+    /// The key that was just tapped (a digit, or `deleteKey`). It stays lit a moment after the tap.
+    @State private var litKey: Int?
+    @State private var litTaps = 0
+    private static var deleteKey: Int { -1 }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var shortest: Int { SettingsPin.allowedLengths.lowerBound }
@@ -238,7 +242,7 @@ struct PasscodeEntry<Accessory: View, Footer: View>: View {
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             }
-            .buttonStyle(KeyStyle(fill: Palette.surface))
+            .buttonStyle(KeyStyle(fill: Palette.surface, lit: litKey == n))
             .accessibilityLabel("\(n)")
         case .ok:
             Button { finish() } label: {
@@ -246,14 +250,15 @@ struct PasscodeEntry<Accessory: View, Footer: View>: View {
                     .font(AppFont.text(17, .semibold))
                     .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             }
-            .buttonStyle(KeyStyle(fill: .accentColor, pressed: Color.accentColor.opacity(0.8), text: .white))
+            .buttonStyle(KeyStyle(fill: .accentColor, text: .white, litFill: Color.accentColor.opacity(0.8)))
         case .delete:
             Button { delete() } label: {
                 Image(systemName: "delete.left")
                     .font(.system(size: compact ? 22 : 24))
                     .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             }
-            .buttonStyle(KeyStyle(fill: .clear))
+            .buttonStyle(KeyStyle(fill: .clear, litFill: Palette.iconTile, litText: .accentColor,
+                                  lit: litKey == Self.deleteKey))
             .accessibilityLabel("Delete")
         case .blank:
             Color.clear
@@ -268,6 +273,7 @@ struct PasscodeEntry<Accessory: View, Footer: View>: View {
         guard code.count < maxLength, !accepted else { return }
         code.append(String(n))
         haptics.digit()
+        light(n)
         if let length, code.count == length {
             // Let the last box fill before the screen reacts.
             Task { @MainActor in
@@ -281,6 +287,20 @@ struct PasscodeEntry<Accessory: View, Footer: View>: View {
         guard !code.isEmpty else { return }
         code.removeLast()
         haptics.delete()
+        light(Self.deleteKey)
+    }
+
+    /// Lights `key` at once, holds it, then fades it out. A quick tap is over before the press
+    /// highlight shows, so this is what makes each tap visible.
+    private func light(_ key: Int) {
+        litKey = key
+        litTaps += 1
+        let tap = litTaps
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(180))
+            guard litTaps == tap else { return } // another key took over
+            litKey = nil
+        }
     }
 
     private func finish() {
@@ -315,57 +335,62 @@ extension PasscodeEntry where Accessory == EmptyView {
 /// play even though the sheet is dismissed in the same moment. They're kept and prepared so a tap
 /// doesn't wait for the Taptic Engine to wake.
 ///
-/// - Digit: a soft tap. Delete: a lighter, rigid tap, so it feels different.
-/// - Next step: medium. Wrong: error. The try that starts a pause: warning. Right: success.
+/// - Digit: a full medium tap. Delete: a sharp rigid tap, so it feels different.
+/// - Next step: heavy. Wrong: error. The try that starts a pause: warning. Right: success.
 @MainActor
 private final class PasscodeHaptics {
-    private let soft = UIImpactFeedbackGenerator(style: .soft)
-    private let rigid = UIImpactFeedbackGenerator(style: .rigid)
     private let medium = UIImpactFeedbackGenerator(style: .medium)
+    private let rigid = UIImpactFeedbackGenerator(style: .rigid)
+    private let heavy = UIImpactFeedbackGenerator(style: .heavy)
     private let notification = UINotificationFeedbackGenerator()
 
     func prepare() {
-        soft.prepare()
+        medium.prepare()
         rigid.prepare()
         notification.prepare()
     }
 
     func digit() {
-        soft.impactOccurred(intensity: 0.7)
-        soft.prepare()
+        medium.impactOccurred(intensity: 1)
+        medium.prepare()
         notification.prepare()
     }
 
     func delete() {
-        rigid.impactOccurred(intensity: 0.5)
+        rigid.impactOccurred(intensity: 0.85)
         rigid.prepare()
     }
 
     func result(_ result: PasscodeResult) {
         switch result {
         case .accepted: notification.notificationOccurred(.success)
-        case .next: medium.impactOccurred()
+        case .next: heavy.impactOccurred(intensity: 1)
         case .rejected: notification.notificationOccurred(.error)
         case .paused: notification.notificationOccurred(.warning)
         }
-        soft.prepare()
+        medium.prepare()
         notification.prepare()
     }
 }
 
-/// A key: a rounded tile that darkens while pressed.
+/// A key: a rounded tile that lights up in the accent while pressed, and for a moment after a tap
+/// (`lit`). It lights at once and fades out slowly.
 private struct KeyStyle: ButtonStyle {
     var fill: Color
-    var pressed: Color = Palette.segmentTrack
     var text: Color = Palette.ink
+    var litFill: Color = .accentColor
+    var litText: Color = .white
+    var lit = false
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let on = configuration.isPressed || lit
         return configuration.label
-            .foregroundStyle(text)
-            .background(shape.fill(configuration.isPressed ? pressed : fill))
+            .foregroundStyle(on ? litText : text)
+            .background(shape.fill(on ? litFill : fill))
+            .scaleEffect(on ? 0.96 : 1)
             .contentShape(shape)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(on ? nil : .easeOut(duration: 0.4), value: on)
     }
 }
 

@@ -20,6 +20,7 @@ The screens were designed on a canvas the maintainer kept out of the repo, as wi
   - It sits on the warm background, with an icon tile, a Space Grotesk title and the reason underneath.
   - There's one white rounded box per digit, and the next box to fill is outlined in the accent.
   - The keys are white rounded tiles with Space Grotesk digits and no letters, plus a `delete.left` key.
+  - A tapped key lights up in the accent at once, holds for about 0.2 s, then fades over 0.4 s. A quick tap ends before the press highlight would show, so the flash is what makes each tap visible.
   - A wrong PIN shows a warning pill under the boxes rather than grey footnote text.
 - **Older PINs** (no stored length) still get 4 to 6 boxes and an OK key. Boxes 5 and 6 are dashed until they're reached.
 - **Paused:**
@@ -37,8 +38,8 @@ The screens were designed on a canvas the maintainer kept out of the repo, as wi
   - It says plainly that the PIN is friction, not a lock.
 - **Haptics:**
   - UIKit generators, kept for the life of the screen and prepared ahead of each tap.
-  - A digit is a soft impact at 0.7. Delete is a rigid impact at 0.5.
-  - The next step is a medium impact. Wrong is an error notification, and the try that starts a pause is a warning notification. Right is a success notification.
+  - A digit is a medium impact at full intensity. Delete is a rigid impact at 0.85. A soft impact at 0.7 was tried first and was too faint on a device.
+  - The next step is a heavy impact. Wrong is an error notification, and the try that starts a pause is a warning notification. Right is a success notification.
   - Changing the 4 or 6 digit choice gives a selection tick.
   - With Reduce Motion, the shake is skipped but the buzz still plays.
 - **Shared code:** `PasscodeResult.settingsPin(_:)` turns a `SettingsPin.Attempt` into the keypad result and the warning text, for both the prompt and sign-in help.

@@ -1,4 +1,5 @@
-// Draws the 1024×1024 app icon: two rounded "rewind" chevrons on a flat background.
+// Draws the 1024×1024 app icon, the "Frame" mark: crop marks around two rounded rewind chevrons, in
+// cream on the app's blue. The same shapes as ios/Shared/BrandMark.swift; keep the two in step.
 // Run from the repo root:  swift scripts/make-app-icon.swift
 // Writes ios/SocialRewind/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png (opaque, no alpha).
 import AppKit
@@ -17,36 +18,40 @@ guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent
     fatalError("Couldn't create the bitmap context")
 }
 
-// Background: deep teal, slightly lighter towards the top.
-let gradient = CGGradient(colorsSpace: space, colors: [color(0x2A6B78), color(0x173F4A)] as CFArray,
-                          locations: [0, 1])!
-ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: size), end: CGPoint(x: 0, y: 0), options: [])
+// Background: the app's accent blue, flat.
+ctx.setFillColor(color(0x2F4BD8))
+ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
 
-/// A left-pointing triangle with rounded corners, its tip at `tipX`.
-func chevron(tipX: CGFloat, width: CGFloat, height: CGFloat, radius: CGFloat) -> CGPath {
-    let midY = CGFloat(size) / 2
-    let tip = CGPoint(x: tipX, y: midY)
-    let top = CGPoint(x: tipX + width, y: midY + height / 2)
-    let bottom = CGPoint(x: tipX + width, y: midY - height / 2)
-    let path = CGMutablePath()
-    path.move(to: CGPoint(x: (top.x + bottom.x) / 2, y: (top.y + bottom.y) / 2))
-    path.addArc(tangent1End: top, tangent2End: tip, radius: radius)
-    path.addArc(tangent1End: tip, tangent2End: bottom, radius: radius)
-    path.addArc(tangent1End: bottom, tangent2End: top, radius: radius)
-    path.closeSubpath()
-    return path
+// Every shape is symmetric about the horizontal centre line, so CoreGraphics' upward y axis
+// draws it the same way round as the SVG it came from.
+ctx.setFillColor(color(0xF4F3EF))
+ctx.setStrokeColor(color(0xF4F3EF))
+ctx.setLineCap(.round)
+ctx.setLineJoin(.round)
+
+// Crop marks.
+let corners = CGMutablePath()
+for arm in [[(222, 372), (222, 222), (372, 222)], [(652, 222), (802, 222), (802, 372)],
+            [(802, 652), (802, 802), (652, 802)], [(372, 802), (222, 802), (222, 652)]] {
+    corners.move(to: CGPoint(x: arm[0].0, y: arm[0].1))
+    corners.addLine(to: CGPoint(x: arm[1].0, y: arm[1].1))
+    corners.addLine(to: CGPoint(x: arm[2].0, y: arm[2].1))
 }
+ctx.setLineWidth(56)
+ctx.addPath(corners)
+ctx.strokePath()
 
-let width: CGFloat = 330, height: CGFloat = 430, radius: CGFloat = 56
-// Two chevrons, overlapping a little. Each one's visual weight sits towards its flat side, so the
-// pair is nudged left of geometric centre to look centred.
-let pairWidth = width * 2 - 70
-let left = (CGFloat(size) - pairWidth) / 2 - 36
-ctx.setFillColor(color(0xF4EBDD))
-ctx.addPath(chevron(tipX: left, width: width, height: height, radius: radius))
-ctx.fillPath()
-ctx.addPath(chevron(tipX: left + width - 70, width: width, height: height, radius: radius))
-ctx.fillPath()
+// Two rewind chevrons, rounded by a stroke in the same colour.
+let chevrons = CGMutablePath()
+for tip in [360, 486] {
+    chevrons.move(to: CGPoint(x: tip, y: 512))
+    chevrons.addLine(to: CGPoint(x: tip + 140, y: 414))
+    chevrons.addLine(to: CGPoint(x: tip + 140, y: 610))
+    chevrons.closeSubpath()
+}
+ctx.setLineWidth(40)
+ctx.addPath(chevrons)
+ctx.drawPath(using: .fillStroke)
 
 guard let image = ctx.makeImage(),
       let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {

@@ -12,41 +12,43 @@ struct AppLockSection: View {
     var body: some View {
         let hasApp = model.hasApp(platform)
         let locked = hasApp && model.lockedPlatforms.contains(platform)
-        Section {
+        SectionCard(title: "\(platform.displayName) app", footer: footer(hasApp: hasApp, locked: locked)) {
             // Someone who finished onboarding on a build without Screen Time never granted it.
             if screenTimeStatus != .approved {
-                Button("Allow Screen Time access") {
+                ActionRow(title: "Allow Screen Time access", titleColor: .accentColor) {
                     Task {
                         try? await AuthorizationCenter.shared.requestAuthorization(for: .individual)
                         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
                     }
                 }
+                RowDivider()
             }
-            AppPickerRow(platform: platform)
             // Locking does nothing until the app itself is picked, so don't show it as on.
-            Toggle("Lock the \(platform.displayName) app", isOn: Binding(
+            ToggleRow(title: "Lock \(platform.displayName)", subtitle: "Screen Time blocks the app", isOn: Binding(
                 get: { locked },
                 set: { model.setLocked($0, for: platform) }))
                 .disabled(!hasApp)
+            RowDivider()
+            AppPickerRow(platform: platform)
+                .padding(.vertical, 12)
             if locked {
-                NavigationLink {
-                    UnlockWindowsView(platform: platform)
-                } label: {
-                    LabeledContent("Unlock times", value: unlockTimesSummary)
-                }
+                RowDivider()
+                NavigationRow(title: "Unlock times", value: unlockTimesSummary) { UnlockWindowsView(platform: platform) }
+                RowDivider()
                 PostModeControls(platform: platform)
             }
-        } header: {
-            Text("\(platform.displayName) app")
-        } footer: {
-            if screenTimeStatus != .approved {
-                Text("Social Rewind needs Screen Time access to lock apps. Everything stays on your phone.")
-            } else if !hasApp {
-                Text("Select the \(platform.displayName) app first. Until then it isn't locked, and you can still open it as usual.")
-            } else if locked {
-                Text("Locked all day, except at its unlock times and in post mode.")
-            }
         }
+    }
+
+    private func footer(hasApp: Bool, locked: Bool) -> String? {
+        if screenTimeStatus != .approved {
+            return "Social Rewind needs Screen Time access to lock apps. Everything stays on your phone."
+        } else if !hasApp {
+            return "Select the \(platform.displayName) app first. Until then it isn't locked, and you can still open it as usual."
+        } else if locked {
+            return "Locked all day, except at its unlock times and in post mode."
+        }
+        return nil
     }
 
     private var unlockTimesSummary: String {
@@ -60,6 +62,7 @@ struct AppLockSection: View {
 }
 
 /// Shows the picked app and lets the user re-pick it. Requires at least one app token.
+/// Also used by onboarding, so its colours come from the surrounding style.
 struct AppPickerRow: View {
     @Environment(AppModel.self) private var model
     let platform: Platform
@@ -82,16 +85,20 @@ struct AppPickerRow: View {
                 }
             } else if model.hasApp(platform), let host = platform.origin.host {
                 Text("Tip: also select \(host.replacingOccurrences(of: "www.", with: "")) under Websites to lock it in Safari.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(AppFont.caption).foregroundStyle(.secondary)
             }
-            Button(model.selections[platform] == nil ? "Select \(platform.displayName)" : "Change selection") {
+            Button(model.selections[platform] == nil ? "Select \(platform.displayName)" : "Change selected app") {
                 draft = model.selections[platform] ?? FamilyActivitySelection()
                 showPicker = true
             }
+            .font(AppFont.text(15, .semibold))
+            .tint(.accentColor)
             if let problem {
-                Text(problem).font(.footnote).foregroundStyle(.red)
+                Text(problem).font(AppFont.caption).foregroundStyle(.red)
             }
         }
+        .font(AppFont.body)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .familyActivityPicker(isPresented: $showPicker, selection: $draft)
         .onChange(of: draft) { _, selection in
             problem = Self.problem(with: selection, platform: platform)
@@ -120,27 +127,21 @@ private struct PostModeControls: View {
 
     var body: some View {
         let settings = model.screenTime(for: platform).postMode
-        Toggle(isOn: binding(\.enabled)) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Post mode")
-                Text("Open the real app for a while, from Home or the lock screen.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
+        ToggleRow(title: "Post mode", subtitle: "Open the real app for a while, from Home or the lock screen.",
+                  isOn: binding(\.enabled))
         if settings.enabled {
-            Picker("Session length", selection: binding(\.minutes)) {
-                ForEach(PostModeSettings.durations, id: \.self) { Text("\($0) min").tag($0) }
-            }
-            Picker("Daily allowance", selection: binding(\.dailyAllowanceMinutes)) {
-                ForEach(PostModeSettings.dailyAllowances, id: \.self) { minutes in
-                    Text(minutes == 0 ? "Off" : "\(minutes) min").tag(minutes)
-                }
-            }
+            RowDivider()
+            MenuPickerRow(title: "Session length", selection: binding(\.minutes),
+                          options: PostModeSettings.durations.map { ("\($0) min", $0) })
+            RowDivider()
+            MenuPickerRow(title: "Daily allowance", selection: binding(\.dailyAllowanceMinutes),
+                          options: PostModeSettings.dailyAllowances.map { ($0 == 0 ? "Off" : "\($0) min", $0) })
+            RowDivider()
             // The real time, not the tick's (see PlatformCard).
             TimelineView(.everyMinute) { _ in
                 let used = Int(model.postModeUsedToday(platform, at: .now) / 60)
-                LabeledContent("Post mode used today",
-                               value: settings.dailyAllowanceMinutes > 0 ? "\(used) of \(settings.dailyAllowanceMinutes) min" : "\(used) min")
+                ValueRow(title: "Post mode used today",
+                         value: settings.dailyAllowanceMinutes > 0 ? "\(used) of \(settings.dailyAllowanceMinutes) min" : "\(used) min")
             }
         }
     }

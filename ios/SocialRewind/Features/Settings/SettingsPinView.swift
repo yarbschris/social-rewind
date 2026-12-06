@@ -45,7 +45,9 @@ struct SettingsPinView: View {
                 }
             }
         }
+        .themedForm()
         .navigationTitle("Settings PIN")
+        .toolbarBackground(Palette.background, for: .navigationBar)
         .sheet(isPresented: $settingUp) {
             PinSetupView(isChange: model.settingsPin != nil)
         }

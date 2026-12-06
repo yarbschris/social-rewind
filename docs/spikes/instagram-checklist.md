@@ -113,7 +113,8 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] The Posts viewed / Time spent switch changes the Today card, tiles and chart, and stays put after leaving the tab.
 - [ ] Time spent: today's minutes match "Today: N min here" under By platform. The last 7 days of time show straight away.
 - [ ] Today card: "Over N min of scrolling · about X posts a minute" looks right after a visit.
-- [ ] Kept out: tapping the Reels tab, opening a /reels/ link from a DM, and opening a search tag each add 1 (not 2). Leaving *DMs only* and tapping Home add nothing.
+- [ ] Kept out: does anything ever count in normal use? The filter hides the links to blocked pages (the Reels tab, story rings, comment links, search post links), so counts may only come from links that slip through or pages opened directly, such as a search tag page. Note what counted and when.
+- [ ] Kept out: one block adds 1, not 2. Leaving *DMs only* and tapping Home add nothing.
 - [ ] Kept out shows a tile for each block that's on; turning Hide stories on adds a Stories tile.
 - [ ] When you scroll: shows "N of 7 days so far" until a week of history, then the grid. The busiest slot reads sensibly.
 - [ ] Post mode card: shows with post mode on; bars match the minutes used; the dashed line sits at the allowance.

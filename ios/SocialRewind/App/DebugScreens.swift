@@ -8,6 +8,7 @@ import SwiftUI
 enum DebugScreen: String, CaseIterable {
     case welcome, authorize, pick, notifications
     case home, settings, stats
+    case pin, pinPrompt
     case browser, loading, failed, reminder
     case authorizeFailed
 
@@ -32,6 +33,12 @@ struct DebugScreenView: View {
         case .home: MainTabView()
         case .settings: NavigationStack { PlatformSettingsView(platform: .instagram) }
         case .stats: NavigationStack { StatsView() }
+        case .pin: NavigationStack { SettingsPinView() }
+        case .pinPrompt:
+            Palette.background.ignoresSafeArea()
+                .sheet(isPresented: .constant(true)) {
+                    PinPromptView(prompt: PinPrompt(reason: "Unlocking Instagram needs your settings PIN.") {})
+                }
         case .browser: BrowserDebugScreen()
         case .loading: FilterStatusCover(state: .loading, retry: {}, close: {})
         case .failed:

@@ -10,6 +10,7 @@ struct SignInHelpSheet: View {
     let platform: Platform
     @State private var enteringPin = false
     @State private var problem: String?
+    @State private var pinAlert: String?
 
     var body: some View {
         NavigationStack {
@@ -34,10 +35,13 @@ struct SignInHelpSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .navigationDestination(isPresented: $enteringPin) {
-                PasscodeEntry(title: "Enter Settings PIN",
-                              message: "Unlocking \(platform.displayName) needs your settings PIN.",
+                PasscodeEntry(title: "Enter your PIN",
+                              subtitle: "Unlocking \(platform.displayName) needs your settings PIN.",
+                              alert: pinAlert,
                               length: model.settingsPin?.length,
+                              pausedUntil: model.settingsPin?.pausedUntil,
                               submit: submitPin) { EmptyView() }
+                    .toolbarBackground(Palette.background, for: .navigationBar)
             }
         }
     }
@@ -72,10 +76,13 @@ struct SignInHelpSheet: View {
     }
 
     private func submitPin(_ pin: String) -> PasscodeResult {
-        guard model.enterPin(pin) == .correct else { return .rejected }
-        enteringPin = false
-        unlock()
-        return .accepted
+        let (result, alert) = PasscodeResult.settingsPin(model.enterPin(pin))
+        pinAlert = alert
+        if result == .accepted {
+            enteringPin = false
+            unlock()
+        }
+        return result
     }
 
     private func unlock() {

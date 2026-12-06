@@ -21,6 +21,9 @@ enum LockCopy {
         case .locked:
             if let until = status.until { return "App locked · opens \(moment(until, now: now))" }
             return "App locked"
+        case .sleep:
+            if let until = status.until { return "Sleep mode until \(moment(until, now: now))" }
+            return "Sleep mode"
         case .unlockWindow, .temporary:
             if let until = status.until { return "App open until \(moment(until, now: now))" }
             return "App open"
@@ -29,10 +32,12 @@ enum LockCopy {
 
     /// A sentence for the shield, or nil when there's nothing to add.
     static func shieldNote(_ status: LockStatus, now: Date = .now) -> String? {
-        if status.reason == .locked, let until = status.until {
-            return "The app itself opens \(moment(until, now: now))."
+        guard let until = status.until else { return nil }
+        switch status.reason {
+        case .locked: return "The app itself opens \(moment(until, now: now))."
+        case .sleep: return "Sleep mode until \(moment(until, now: now))."
+        default: return nil
         }
-        return nil
     }
 
     static func weekdays(_ days: Set<Int>, calendar: Calendar = .current) -> String {

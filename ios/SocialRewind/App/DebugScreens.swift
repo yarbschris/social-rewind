@@ -7,7 +7,7 @@ import SwiftUI
 /// in the Simulator, which can't grant Screen Time access, so onboarding can't be finished there.
 enum DebugScreen: String, CaseIterable {
     case welcome, authorize, pick, notifications
-    case home, settings, locked, stats
+    case home, settings, stats
     case browser, loading, failed, reminder
     case authorizeFailed
 
@@ -29,9 +29,8 @@ struct DebugScreenView: View {
         case .authorizeFailed: OnboardingView(startAt: .authorize, debugError: true)
         case .pick: OnboardingView(startAt: .pick(.instagram))
         case .notifications: OnboardingView(startAt: .notifications)
-        case .home: HomeView()
+        case .home: MainTabView()
         case .settings: NavigationStack { PlatformSettingsView(platform: .instagram) }
-        case .locked: NavigationStack { LockedAppsView() }
         case .stats: NavigationStack { StatsView() }
         case .browser: BrowserDebugScreen()
         case .loading: FilterStatusCover(state: .loading, retry: {}, close: {})

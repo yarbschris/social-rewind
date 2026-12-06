@@ -126,7 +126,12 @@ struct PlatformBrowserView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if case .limitReached(let until) = access {
+        if case .sleep(let until) = access {
+            BrowserBlockedView(title: "Sleep mode",
+                               systemImage: "moon.zzz",
+                               message: "\(platform.displayName) opens again \(LockCopy.moment(until)). Sleep well.",
+                               close: { dismiss() })
+        } else if case .limitReached(let until) = access {
             BrowserBlockedView(title: "Daily limit reached",
                                systemImage: "hourglass",
                                message: "You've used today's \(model.screenTime(for: platform).dailyLimitMinutes) minutes of \(platform.displayName). It opens again \(LockCopy.moment(until)).",

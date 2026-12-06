@@ -114,7 +114,7 @@ struct OnboardingView: View {
         VStack(spacing: 20) {
             Text("Select \(platform.displayName)")
                 .font(.title2.weight(.semibold))
-            Text("Find \(platform.displayName) in the list and select only that app. Social Rewind can't see which app you picked, only that it should lock it.")
+            Text("Find \(platform.displayName) in the list and select that app. To lock it in Safari too, also select \((platform.origin.host ?? "").replacingOccurrences(of: "www.", with: "")) under Websites. Social Rewind can't see what you picked, only that it should lock it.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             AppPickerRow(platform: platform)

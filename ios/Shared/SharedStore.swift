@@ -28,6 +28,8 @@ final class SharedStore {
         static let developer = "developer"
         static let stats = "stats"
         static let browserUsage = "browserUsage"
+        static let postModeUsage = "postModeUsage"
+        static let sleep = "sleep"
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
         static let shieldHandoff = "shieldHandoff"
@@ -97,6 +99,12 @@ final class SharedStore {
         set { save(newValue, Key.browserUsage) }
     }
 
+    /// Time spent in post mode per day (finished sessions; the running one is added live).
+    var postModeUsage: BrowserUsage {
+        get { load(Key.postModeUsage) ?? BrowserUsage() }
+        set { save(newValue, Key.postModeUsage) }
+    }
+
     // MARK: Screen Time
 
     /// The app(s) the user picked for a platform in FamilyActivityPicker. Tokens are opaque.
@@ -116,6 +124,11 @@ final class SharedStore {
         Platform.allCases.first { selection(for: $0)?.applicationTokens.contains(token) == true }
     }
 
+    /// Which platform a shielded website token belongs to.
+    func platform(for webDomain: WebDomainToken) -> Platform? {
+        Platform.allCases.first { selection(for: $0)?.webDomainTokens.contains(webDomain) == true }
+    }
+
     /// Written by the ShieldAction extension right before it asks the system to open the app.
     var shieldHandoff: ShieldHandoff? {
         get { load(Key.shieldHandoff) }
@@ -127,6 +140,12 @@ final class SharedStore {
     /// Unlock windows (and later post mode) for a platform's native app.
     func screenTime(for platform: Platform) -> PlatformScreenTime { load(Key.screenTime(platform)) ?? PlatformScreenTime() }
     func setScreenTime(_ value: PlatformScreenTime, for platform: Platform) { save(value, Key.screenTime(platform)) }
+
+    /// Sleep mode, for every platform.
+    var sleep: SleepSettings {
+        get { load(Key.sleep) ?? SleepSettings() }
+        set { save(newValue, Key.sleep) }
+    }
 
     /// Time-limited unlocks of native apps (sign-in). Written by the app only; the extensions read them.
     var temporaryUnlocks: [TemporaryUnlock] {

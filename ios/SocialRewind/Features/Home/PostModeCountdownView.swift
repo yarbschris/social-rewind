@@ -14,7 +14,8 @@ struct PostModeCountdownView: View {
     @State private var problem: String?
 
     var body: some View {
-        let minutes = model.screenTime(for: platform).postMode.minutes
+        // Shortened to what's left of the daily allowance, if there is one.
+        let minutes = model.postModeSessionMinutes(platform) ?? model.screenTime(for: platform).postMode.minutes
         VStack(spacing: 28) {
             Spacer()
             Text("Opening the \(platform.displayName) app")

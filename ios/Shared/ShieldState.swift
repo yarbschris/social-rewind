@@ -23,7 +23,9 @@ enum ShieldState {
     static func policy(from store: SharedStore = SharedStore()) -> LockPolicy {
         LockPolicy(lockedPlatforms: Set(Platform.allCases.filter { store.isLocked($0) }),
                    screenTime: Dictionary(uniqueKeysWithValues: Platform.allCases.map { ($0, store.screenTime(for: $0)) }),
-                   unlocks: store.temporaryUnlocks)
+                   sleep: store.sleep,
+                   unlocks: store.temporaryUnlocks,
+                   postModeUsage: store.postModeUsage)
     }
 
     /// The only function that writes the shield. The app calls it after every change and when it
@@ -31,12 +33,18 @@ enum ShieldState {
     /// whichever activity fired. Both read the same saved state, so they always agree.
     static func apply(from store: SharedStore = SharedStore(), at now: Date = .now) {
         let policy = policy(from: store)
-        var tokens = Set<ApplicationToken>()
+        var apps = Set<ApplicationToken>()
+        var websites = Set<WebDomainToken>()
         for platform in Platform.allCases where policy.status(for: platform, at: now).isLocked {
-            tokens.formUnion(store.selection(for: platform)?.applicationTokens ?? [])
+            let selection = store.selection(for: platform)
+            apps.formUnion(selection?.applicationTokens ?? [])
+            // Websites picked with the app (instagram.com) follow the same rules. On device, a block
+            // of instagram.com stopped Safari but not Social Rewind's own web view (ADR 0015).
+            // Other browsers aren't covered.
+            websites.formUnion(selection?.webDomainTokens ?? [])
         }
-        ManagedSettingsStore(named: storeName).shield.applications = tokens.isEmpty ? nil : tokens
-        // TODO(spike 0.5): also shield the platform's web domains in Safari, once we've
-        // confirmed that doesn't block our own WKWebView.
+        let managed = ManagedSettingsStore(named: storeName)
+        managed.shield.applications = apps.isEmpty ? nil : apps
+        managed.shield.webDomains = websites.isEmpty ? nil : websites
     }
 }

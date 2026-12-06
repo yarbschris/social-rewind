@@ -26,15 +26,24 @@ public enum Loosening {
         return lessOften(old.everyPosts, new.everyPosts) || lessOften(old.everyMinutes, new.everyMinutes)
     }
 
+    /// Sleep mode loosens when it stops covering any minute of the week it used to: turning it off,
+    /// shortening it, dropping a day or moving it.
+    public static func sleep(from old: SleepSettings, to new: SleepSettings) -> Bool {
+        !old.minutesOfWeek.subtracting(new.minutesOfWeek).isEmpty
+    }
+
     /// Removing the daily limit, or raising it. Adding or lowering one doesn't.
     public static func dailyLimit(from old: Int, to new: Int) -> Bool {
         old > 0 && (new <= 0 || new > old)
     }
 
-    /// Turning post mode on, or giving it a longer time limit. Turning it off or shortening it doesn't.
+    /// Turning post mode on, giving it a longer session, or raising or removing its daily allowance.
+    /// Turning it off, shortening it, or adding or lowering an allowance doesn't.
     public static func postMode(from old: PostModeSettings, to new: PostModeSettings) -> Bool {
         guard new.enabled else { return false }
-        return !old.enabled || new.minutes > old.minutes
+        return !old.enabled
+            || new.minutes > old.minutes
+            || dailyLimit(from: old.dailyAllowanceMinutes, to: new.dailyAllowanceMinutes)
     }
 
     /// Unlock windows loosen when the new set leaves the app unlocked at any minute of the week the

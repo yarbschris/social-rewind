@@ -20,6 +20,8 @@ final class AppModel {
     private(set) var stats: ViewStats
     /// Time in each filtered browser per day, for daily limits.
     private(set) var browserUsage: BrowserUsage
+    /// Time in post mode per day, from finished sessions.
+    private(set) var postModeUsage: BrowserUsage
     /// When the current visit to each open browser started counting.
     @ObservationIgnored private var visitStarts: [Platform: Date] = [:]
     private(set) var lastRuleRefresh: Date?
@@ -56,6 +58,8 @@ final class AppModel {
     private(set) var temporaryUnlocks: [TemporaryUnlock] = []
     /// Each platform's unlock windows. Change through the setters, which ask for the PIN when loosening.
     private(set) var screenTime: [Platform: PlatformScreenTime] = [:]
+    /// Sleep mode, for every platform. Change through `setSleep`.
+    private(set) var sleep: SleepSettings
     /// Why the last schedule change couldn't be registered with Screen Time, if it couldn't.
     private(set) var scheduleProblem: String?
     @ObservationIgnored private var wasInBackground = false
@@ -85,6 +89,8 @@ final class AppModel {
         settingsPin = store.settingsPin
         stats = store.stats
         browserUsage = store.browserUsage
+        postModeUsage = store.postModeUsage
+        sleep = store.sleep
         lastRuleRefresh = store.lastRuleRefresh
         for platform in Platform.allCases where platform.isAvailable {
             if let pack = RulePackLoader.load(platform) {
@@ -344,7 +350,8 @@ final class AppModel {
 
     func browserAccess(_ platform: Platform, at now: Date = .now) -> BrowserAccess {
         BrowserAccess.evaluate(dailyLimitMinutes: screenTime(for: platform).dailyLimitMinutes,
-                               usedToday: usedToday(platform, at: now), at: now)
+                               usedToday: usedToday(platform, at: now),
+                               sleep: sleep.interval(containing: now, calendar: .current), at: now)
     }
 
     /// Leaving the app stops the clock on any open browser.
@@ -414,18 +421,29 @@ final class AppModel {
 
     private func refreshShields(at now: Date = .now) {
         let live = LockPolicy.pruned(temporaryUnlocks, at: now)
-        if live != temporaryUnlocks { saveUnlocks(live) }
+        if live != temporaryUnlocks { saveUnlocks(live, at: now) }
         guard BuildFeatures.screenTime else { return }
         ShieldState.apply(from: store, at: now)
     }
 
-    private func saveUnlocks(_ unlocks: [TemporaryUnlock]) {
+    /// Every change to the unlocks goes through here, so a post-mode session that ends (on time,
+    /// early, or replaced) is added to `postModeUsage` exactly once.
+    private func saveUnlocks(_ unlocks: [TemporaryUnlock], at now: Date = .now) {
+        let finished = temporaryUnlocks.filter { $0.reason == .postMode && !unlocks.contains($0) }
+        if !finished.isEmpty {
+            for session in finished {
+                postModeUsage.add(platform: session.platform, from: session.start, to: min(session.end, now))
+            }
+            postModeUsage.prune(now: now)
+            store.postModeUsage = postModeUsage
+        }
         temporaryUnlocks = unlocks
         store.temporaryUnlocks = unlocks
     }
 
     var lockPolicy: LockPolicy {
-        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, unlocks: temporaryUnlocks)
+        LockPolicy(lockedPlatforms: lockedPlatforms, screenTime: screenTime, sleep: sleep,
+                   unlocks: temporaryUnlocks, postModeUsage: postModeUsage)
     }
 
     func screenTime(for platform: Platform) -> PlatformScreenTime { screenTime[platform] ?? PlatformScreenTime() }
@@ -472,23 +490,41 @@ final class AppModel {
         }
     }
 
+    /// Turning sleep mode on or lengthening it is free; turning it off, shortening or moving it needs the PIN.
+    func setSleep(_ new: SleepSettings) {
+        let old = sleep
+        guard new != old else { return }
+        guarded(loosens: Loosening.sleep(from: old, to: new), "Turning off or shortening sleep mode needs your settings PIN.",
+                undo: { $0.sleep = old }) { model in
+            model.sleep = new
+            model.store.sleep = new
+            model.syncSchedules()
+            model.applyShields()
+        }
+    }
+
     /// The repeating Screen Time activities the current settings need.
-    private func plannedActivities(screenTime: [Platform: PlatformScreenTime]) -> [RepeatingActivity] {
-        ActivityPlan.repeating(screenTime: screenTime, platforms: Set(Platform.allCases.filter(hasApp)))
+    private func plannedActivities(screenTime: [Platform: PlatformScreenTime], sleep: SleepSettings) -> [RepeatingActivity] {
+        ActivityPlan.repeating(screenTime: screenTime, sleep: sleep, platforms: Set(Platform.allCases.filter(hasApp)))
     }
 
     /// Whether these windows would still fit Screen Time's activity limit.
     func unlockWindowsFit(_ windows: [WeeklyWindow], for platform: Platform) -> Bool {
         var proposed = screenTime
         proposed[platform, default: PlatformScreenTime()].unlockWindows = windows
-        return plannedActivities(screenTime: proposed).count <= ActivityPlan.maxRepeating
+        return plannedActivities(screenTime: proposed, sleep: sleep).count <= ActivityPlan.maxRepeating
+    }
+
+    /// Whether this sleep schedule would still fit Screen Time's activity limit.
+    func sleepFits(_ new: SleepSettings) -> Bool {
+        plannedActivities(screenTime: screenTime, sleep: new).count <= ActivityPlan.maxRepeating
     }
 
     /// Registers the schedules' Screen Time activities. Without `force`, only when what's monitored
     /// doesn't match (on launch).
     func syncSchedules(force: Bool = true) {
         guard BuildFeatures.screenTime else { return }
-        let planned = plannedActivities(screenTime: screenTime)
+        let planned = plannedActivities(screenTime: screenTime, sleep: sleep)
         if !force, ActivityScheduler.isInSync(planned, prefixes: ActivityPlan.repeatingPrefixes) { return }
         let errors = ActivityScheduler.sync(planned, replacing: ActivityPlan.repeatingPrefixes)
         if let error = errors.first {
@@ -519,8 +555,9 @@ final class AppModel {
     /// Unlocks the native app so a login can be approved there. Starts the Screen Time backstop
     /// first and stays locked if that fails. Callers check the settings PIN first.
     func unlockForSignIn(_ platform: Platform) -> Bool {
-        guard isAppLocked(platform) else { return false }
         let now = Date.now
+        // Sleep mode outranks every unlock, so the app would stay shielded anyway.
+        guard isAppLocked(platform), lockPolicy.sleepInterval(at: now) == nil else { return false }
         let end = now.addingTimeInterval(16 * 60) // Screen Time intervals must be at least 15 minutes long.
         do {
             try ActivityScheduler.startOneOff(ShieldState.signInActivity(for: platform), from: now, to: end)
@@ -543,6 +580,22 @@ final class AppModel {
         temporaryUnlocks.first { $0.platform == platform && $0.reason == .postMode && $0.isActive(at: now) }
     }
 
+    /// Time in post mode today, including the session in progress.
+    func postModeUsedToday(_ platform: Platform, at now: Date = .now) -> TimeInterval {
+        lockPolicy.postModeUsedToday(for: platform, at: now)
+    }
+
+    /// What's left of today's post-mode allowance, or nil without one.
+    func postModeRemaining(_ platform: Platform, at now: Date = .now) -> TimeInterval? {
+        lockPolicy.postModeRemaining(for: platform, at: now)
+    }
+
+    /// How long a session started now would last (shortened to what's left of the allowance).
+    func postModeSessionMinutes(_ platform: Platform, at now: Date = .now) -> Int? {
+        guard BuildFeatures.screenTime, hasApp(platform) else { return nil }
+        return lockPolicy.postModeSessionMinutes(for: platform, at: now)
+    }
+
     /// Shows the countdown (from Home or the shield's secondary button). Closes the browser first:
     /// both are full-screen covers.
     func requestPostMode(_ platform: Platform) {
@@ -556,7 +609,7 @@ final class AppModel {
     func startPostMode(_ platform: Platform) -> Bool {
         guard canStartPostMode(platform) else { return false }
         let now = Date.now
-        let minutes = screenTime(for: platform).postMode.minutes
+        guard let minutes = postModeSessionMinutes(platform, at: now) else { return false }
         let schedule = PostModeSchedule(start: now, minutes: minutes)
         var started = false
         do {

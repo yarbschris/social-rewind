@@ -23,8 +23,9 @@ public struct BrowserUsage: Codable, Sendable, Equatable {
         days[ViewStats.dayKey(for: date, calendar: calendar)]?[platform.rawValue] ?? 0
     }
 
-    /// Drops days older than `keepingDays` before `now`.
-    public mutating func prune(keepingDays: Int = 7, now: Date = .now, calendar: Calendar = .current) {
+    /// Drops days older than `keepingDays` before `now`. 60, like post counts, so Stats can chart
+    /// a month and compare it with the one before.
+    public mutating func prune(keepingDays: Int = 60, now: Date = .now, calendar: Calendar = .current) {
         guard let cutoff = calendar.date(byAdding: .day, value: -keepingDays, to: now) else { return }
         let cutoffKey = ViewStats.dayKey(for: cutoff, calendar: calendar)
         days = days.filter { $0.key >= cutoffKey }

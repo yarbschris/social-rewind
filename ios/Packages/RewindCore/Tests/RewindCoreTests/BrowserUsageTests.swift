@@ -21,7 +21,7 @@ import Testing
 
     @Test func prunesOldDays() {
         var usage = BrowserUsage()
-        usage.add(platform: .instagram, from: TestClock.date(2026, 11, 1, 12), to: TestClock.date(2026, 11, 1, 13), calendar: cal)
+        usage.add(platform: .instagram, from: TestClock.date(2026, 9, 1, 12), to: TestClock.date(2026, 9, 1, 13), calendar: cal)
         usage.add(platform: .instagram, from: TestClock.date(2026, 12, 2, 12), to: TestClock.date(2026, 12, 2, 13), calendar: cal)
         usage.prune(now: TestClock.date(2026, 12, 2, 14), calendar: cal)
         #expect(usage.days.count == 1)

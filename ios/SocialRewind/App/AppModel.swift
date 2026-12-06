@@ -18,6 +18,11 @@ final class AppModel {
     private(set) var selections: [Platform: FamilyActivitySelection] = [:]
     private(set) var lockedPlatforms: Set<Platform> = []
     private(set) var stats: ViewStats
+    /// Blocked visits per day ("Kept out").
+    private(set) var blockStats: BlockStats
+    @ObservationIgnored private var blockDeduper = BlockDeduper()
+    /// The page can post `routeBlocked` itself, so cap how fast it can add to the counts.
+    @ObservationIgnored private var blockLimiter = SlidingWindowLimiter(limit: 3, window: 2)
     /// Time in each filtered browser per day, for daily limits.
     private(set) var browserUsage: BrowserUsage
     /// Time in post mode per day, from finished sessions.
@@ -88,6 +93,7 @@ final class AppModel {
         developer = store.developer
         settingsPin = store.settingsPin
         stats = store.stats
+        blockStats = store.blockStats
         browserUsage = store.browserUsage
         postModeUsage = store.postModeUsage
         sleep = store.sleep
@@ -111,6 +117,12 @@ final class AppModel {
     // MARK: Settings
 
     func rulePack(for platform: Platform) -> LoadedRulePack? { rulePacks[platform] }
+
+    /// Whether a rule pack feature is on for the platform (missing → its default).
+    func isFeatureOn(_ id: String, for platform: Platform) -> Bool {
+        guard let pack = rulePacks[platform]?.pack else { return false }
+        return settings(for: platform).effectiveFeatures(for: pack)[id] ?? false
+    }
 
     func settings(for platform: Platform) -> PlatformSettings {
         if let s = settings[platform] { return s }
@@ -315,7 +327,15 @@ final class AppModel {
             log.error("Engine error: \(message, privacy: .public)")
         case .ready(let engineVersion, let revision):
             log.debug("Engine \(engineVersion) ready with rules r\(revision)")
-        case .routeBlocked, .ruleHit, .unknown:
+        case .routeBlocked(let path, let reason, _):
+            // Only feature blocks count (not leaving a mode), mapped to a fixed list.
+            guard let category = BlockCategory(reason: reason),
+                  blockDeduper.isNew(path: path),
+                  blockLimiter.allow() else { return }
+            blockStats.record(category)
+            blockStats.prune()
+            store.blockStats = blockStats
+        case .ruleHit, .unknown:
             break
         }
     }

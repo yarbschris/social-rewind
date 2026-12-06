@@ -6,6 +6,12 @@ struct SocialRewindApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
 
+    init() {
+        #if DEBUG
+        AppFont.verifyBundled()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

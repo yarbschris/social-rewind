@@ -1,0 +1,97 @@
+import Foundation
+
+/// The Stats tab's numbers for a week or a month ending today, from on-device `ViewStats`.
+///
+/// "History" starts on the first day anything was recorded. Days before it aren't counted at all:
+/// they'd only drag the average down. Today is shown but left out of the average, the streak and
+/// the lightest/heaviest days, since it isn't over yet.
+public struct StatsSummary: Equatable, Sendable {
+    public enum Range: Int, CaseIterable, Sendable {
+        case week = 7
+        case month = 30
+    }
+
+    public struct Day: Equatable, Sendable {
+        public var date: Date
+        public var count: Int
+        /// On or after the first recorded day.
+        public var hasHistory: Bool
+    }
+
+    /// Oldest first; the last one is today.
+    public var days: [Day]
+    public var today: Int
+    /// Mean of the range's finished days with history. nil before there's any.
+    public var average: Double?
+    /// Every day in the range, today included.
+    public var total: Int
+    /// The same total for the range before, when it has any history.
+    public var previousTotal: Int?
+    /// Finished days with history that came in under the average, out of `daysCounted`.
+    public var daysUnderAverage: Int
+    public var daysCounted: Int
+    /// Finished days in a row, back from yesterday, under the average.
+    public var streak: Int
+    public var lightest: Day?
+    public var heaviest: Day?
+    /// Start hour (0–23) of the busiest two hours across the range. nil without hourly counts.
+    public var busiestHour: Int?
+    /// Per platform rawValue, every day in the range.
+    public var byPlatform: [String: Int]
+
+    public init(stats: ViewStats, range: Range, now: Date = .now, calendar: Calendar = .current) {
+        let today = calendar.startOfDay(for: now)
+        let first = stats.firstDayKey
+        func day(_ offset: Int) -> Day {
+            let date = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
+            let key = ViewStats.dayKey(for: date, calendar: calendar)
+            return Day(date: date, count: stats.day(key)?.total ?? 0, hasHistory: first.map { key >= $0 } ?? false)
+        }
+        let n = range.rawValue
+        days = (0..<n).reversed().map(day)
+        self.today = days.last?.count ?? 0
+        total = days.reduce(0) { $0 + $1.count }
+
+        let previous = (n..<(2 * n)).map(day)
+        previousTotal = previous.contains(where: \.hasHistory) ? previous.reduce(0) { $0 + $1.count } : nil
+
+        let finished = days.dropLast().filter(\.hasHistory)
+        daysCounted = finished.count
+        average = finished.isEmpty ? nil : Double(finished.reduce(0) { $0 + $1.count }) / Double(finished.count)
+        if let average {
+            daysUnderAverage = finished.filter { Double($0.count) < average }.count
+            streak = finished.reversed().prefix { Double($0.count) < average }.count
+        } else {
+            daysUnderAverage = 0
+            streak = 0
+        }
+        lightest = finished.min { $0.count < $1.count }
+        heaviest = finished.max { $0.count < $1.count }
+
+        var hours = Array(repeating: 0, count: 24)
+        var platforms: [String: Int] = [:]
+        for d in days {
+            guard let record = stats.day(ViewStats.dayKey(for: d.date, calendar: calendar)) else { continue }
+            for (i, n) in record.hourly.prefix(24).enumerated() { hours[i] += n }
+            for (p, n) in record.counts { platforms[p, default: 0] += n }
+        }
+        byPlatform = platforms
+        let windows: [Int] = (0..<24).map { hour in hours[hour] + hours[(hour + 1) % 24] }
+        if let best = windows.max(), best > 0 {
+            busiestHour = windows.firstIndex(of: best)
+        } else {
+            busiestHour = nil
+        }
+    }
+
+    /// Percent change of `total` against `previousTotal`, rounded. nil without a previous total.
+    public var changePercent: Int? {
+        guard let previousTotal, previousTotal > 0 else { return nil }
+        return Int((Double(total - previousTotal) / Double(previousTotal) * 100).rounded())
+    }
+
+    /// Today against the average: negative is fewer. nil without an average.
+    public var todayVersusAverage: Int? {
+        average.map { today - Int($0.rounded()) }
+    }
+}

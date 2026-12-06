@@ -34,6 +34,7 @@ targets:
       - path: SocialRewind
         excludes:
           - "Resources/Generated/**"
+          - "Resources/Fonts/README.md"
           - "Info.plist"
           - "SocialRewind.entitlements"
       - path: Shared
@@ -60,6 +61,13 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        # Bundled fonts (Resources/Fonts, SIL OFL).
+        UIAppFonts:
+          - SpaceGrotesk-SemiBold.ttf
+          - SpaceGrotesk-Bold.ttf
+          - Inter-Regular.ttf
+          - Inter-Medium.ttf
+          - Inter-SemiBold.ttf
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes:

@@ -1,157 +1,252 @@
 import RewindCore
 import SwiftUI
 
+/// Home: today's count, a card per platform, and the platforms coming later.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Binding var tab: AppTab
-    /// Platforms pushed onto the stack show their settings (Settings, or Post mode while it's off).
-    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                if model.hasActiveLocks && model.notificationsAllowed == false {
-                    NotificationsOffSection()
-                }
+        VStack(alignment: .leading, spacing: 20) {
+            ScreenTitle(title: "Social Rewind", subtitle: "The parts you wanted. Nothing else.")
 
-                ForEach(Platform.allCases.filter(\.isAvailable)) { platform in
-                    PlatformCard(platform: platform) { path.append(platform) }
-                }
+            if model.hasActiveLocks && model.notificationsAllowed == false {
+                NotificationsOffCard()
+            }
 
-                Section {
-                    EmptyView()
-                } footer: {
-                    let later = Platform.allCases.filter { !$0.isAvailable }.map(\.displayName)
-                    if !later.isEmpty {
-                        Text("Coming later: \(later.formatted(.list(type: .and))).")
-                    }
-                }
+            TodayCard(summary: StatsSummary(stats: model.stats, range: .week))
+
+            ForEach(Platform.allCases.filter(\.isAvailable)) { platform in
+                PlatformCard(platform: platform)
             }
-            .navigationTitle("Social Rewind")
-            .swipesBetweenTabs($tab)
-            .navigationDestination(for: Platform.self) { platform in
-                PlatformSettingsView(platform: platform)
+
+            ComingLater()
+        }
+        .screenScroll()
+    }
+}
+
+/// Dark card: posts seen today against the last week's average, with a 7-day sparkline.
+private struct TodayCard: View {
+    let summary: StatsSummary
+
+    var body: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Posts seen today").font(AppFont.caption).foregroundStyle(Palette.Hero.secondary)
+                Text("\(summary.today)")
+                    .font(AppFont.number(40))
+                    .foregroundStyle(Palette.Hero.text)
+                    .contentTransition(.numericText())
+                Text(comparison.text).font(AppFont.caption).foregroundStyle(comparison.color)
             }
+            Spacer(minLength: 12)
+            Sparkline(days: Array(summary.days.suffix(7)))
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.Hero.background, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Posts seen today: \(summary.today). \(comparison.text).")
+    }
+
+    private var comparison: (text: String, color: Color) {
+        guard let difference = summary.todayVersusAverage else {
+            return ("Your usual shows after your first full day", Palette.Hero.tertiary)
+        }
+        switch difference {
+        case ..<0: return ("\(-difference) fewer than usual", Palette.Hero.good)
+        case 0: return ("Same as usual", Palette.Hero.secondary)
+        default: return ("\(difference) more than usual", Palette.Hero.over)
         }
     }
 }
 
-/// One platform: its name and state, then Open, Settings and Post mode.
-private struct PlatformCard: View {
-    @Environment(AppModel.self) private var model
-    let platform: Platform
-    let showSettings: () -> Void
+/// Seven small bars, today in the accent colour.
+private struct Sparkline: View {
+    let days: [StatsSummary.Day]
 
     var body: some View {
-        Section {
+        let top = max(days.map(\.count).max() ?? 0, 1)
+        HStack(alignment: .bottom, spacing: 5) {
+            ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(index == days.count - 1 ? Color.accentColor : Palette.Hero.bar)
+                    .frame(width: 8, height: max(4, 44 * CGFloat(day.count) / CGFloat(top)))
+            }
+        }
+        .frame(height: 44, alignment: .bottom)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One platform: name and filters, lock state, active filters, Open, and post mode.
+private struct PlatformCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.navigate) private var navigate
+    let platform: Platform
+
+    var body: some View {
+        Card {
+            header
             // Redraws every few seconds so a session's bar moves smoothly. State is judged by the
             // real time, not the tick's: a change between ticks (a session just started) must show
-            // at once, and `context.date` would still be the last tick, before the session began.
+            // at once, and the tick's date would still be before it.
             TimelineView(.periodic(from: .now, by: 5)) { _ in
                 let now = Date.now
                 VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(platform.displayName).font(.title3.weight(.semibold))
-                        // An empty Text still takes a line.
-                        let summary = summary(at: now)
-                        if !summary.isEmpty {
-                            Text(summary).font(.subheadline).foregroundStyle(.secondary)
-                        }
+                    if let pill = lockPill(at: now) {
+                        StatusPill(text: pill.text, systemImage: pill.icon, kind: pill.kind)
                     }
                     if let session = model.activePostMode(platform, at: now) {
                         PostModeProgress(session: session, now: now)
                     }
-                    if let allowance = allowanceText(at: now) {
-                        Text(allowance).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    // Plain buttons in one row: a NavigationLink would make the whole row one tap target.
-                    HStack(spacing: 8) {
-                        Button { model.openPlatform = platform } label: {
-                            Text("Open").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
+                    chips
+                    Button("Open \(platform.displayName)") { model.openPlatform = platform }
+                        .buttonStyle(PrimaryButtonStyle())
                         .disabled(model.rulePack(for: platform) == nil)
-
-                        Button(action: showSettings) {
-                            Text("Settings").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-
-                        if BuildFeatures.screenTime {
-                            postModeButton(now: now)
-                                .buttonStyle(.bordered)
+                    if BuildFeatures.screenTime {
+                        postModeButton(now: now)
+                        if let allowance = allowanceText(at: now) {
+                            Text(allowance).font(AppFont.caption).foregroundStyle(Palette.secondary)
                         }
                     }
-                    .controlSize(.regular)
                 }
-                .padding(.vertical, 6)
             }
         }
     }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            // A neutral symbol, not the platform's logo (CLAUDE.md: no platform trademarks).
+            Image(systemName: "camera")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 44, height: 44)
+                .background(Palette.iconTile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(platform.displayName).font(AppFont.text(18, .semibold, relativeTo: .headline)).foregroundStyle(Palette.ink)
+                if let summary = filterSummary {
+                    Text(summary).font(AppFont.caption).foregroundStyle(Palette.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Button { navigate(.platformSettings(platform)) } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(platform.displayName) settings")
+        }
+    }
+
+    // MARK: Filters
+
+    /// The mode, or in normal mode how many filters are on.
+    private var filterSummary: String? {
+        guard let pack = model.rulePack(for: platform)?.pack else { return nil }
+        let settings = model.settings(for: platform)
+        if let title = pack.modes?[settings.effectiveMode(for: pack)]?.title { return title }
+        let available = pack.features.values.filter(\.isAvailable).count
+        let on = settings.effectiveFeatures(for: pack).values.filter { $0 }.count
+        return available > 0 ? "\(on) of \(available) filters on" : nil
+    }
+
+    /// Up to three active filters (the mode first), then "+N more". The rule pack's own titles.
+    @ViewBuilder private var chips: some View {
+        let titles = activeFilterTitles
+        if !titles.isEmpty {
+            FlowLayout(spacing: 6) {
+                ForEach(titles.prefix(3), id: \.self) { Chip(text: $0) }
+                if titles.count > 3 { Chip(text: "+\(titles.count - 3) more") }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var activeFilterTitles: [String] {
+        guard let loaded = model.rulePack(for: platform) else { return [] }
+        let settings = model.settings(for: platform)
+        let effective = settings.effectiveFeatures(for: loaded.pack)
+        var titles: [String] = []
+        if let mode = loaded.pack.modes?[settings.effectiveMode(for: loaded.pack)] { titles.append(mode.title) }
+        for group in RulePack.FeatureGroup.allCases {
+            titles += loaded.features(in: group).filter { effective[$0.id] == true }.map(\.def.title)
+        }
+        return titles
+    }
+
+    // MARK: Lock state
+
+    private func lockPill(at now: Date) -> (text: String, icon: String, kind: StatusPill.Kind)? {
+        guard BuildFeatures.screenTime else { return nil }
+        guard let status = model.lockStatus(for: platform, at: now) else {
+            return ("App not locked. Set it up in settings.", "lock.open", .neutral)
+        }
+        switch status.reason {
+        case .locked:
+            if let until = status.until {
+                return ("App locked until \(LockCopy.moment(until, now: now)). Open it here instead.", "lock.fill", .success)
+            }
+            return ("App locked. Open it here instead.", "lock.fill", .success)
+        case .sleep:
+            return (LockCopy.summary(status, now: now), "moon.fill", .neutral)
+        case .unlockWindow:
+            return (LockCopy.summary(status, now: now), "lock.open", .warning)
+        case .temporary(.signIn):
+            return ("App unlocked to approve a sign-in", "lock.open", .warning)
+        case .temporary(.postMode):
+            return nil // PostModeProgress says it
+        case .lockOff:
+            return ("App not locked", "lock.open", .neutral)
+        }
+    }
+
+    // MARK: Post mode
 
     /// Starts post mode; ends a running session; or, while post mode is off or the app isn't
     /// locked, opens the settings where it's turned on.
     @ViewBuilder private func postModeButton(now: Date) -> some View {
         if model.activePostMode(platform, at: now) != nil {
-            Button(role: .destructive) { model.endPostMode(platform) } label: {
-                Text("Lock now").frame(maxWidth: .infinity)
-            }
-            .accessibilityHint("Ends post mode and locks the \(platform.displayName) app again.")
+            Button("Lock now") { model.endPostMode(platform) }
+                .buttonStyle(SecondaryButtonStyle(tint: .red))
+                .accessibilityHint("Ends post mode and locks the \(platform.displayName) app again.")
         } else if let minutes = model.postModeSessionMinutes(platform, at: now) {
-            Button { model.requestPostMode(platform) } label: {
-                Text("Post mode").frame(maxWidth: .infinity)
-            }
-            .accessibilityHint("Opens the real \(platform.displayName) app for \(minutes) minutes, after a countdown.")
+            Button("Post mode · \(minutes) min") { model.requestPostMode(platform) }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityHint("Opens the real \(platform.displayName) app for \(minutes) minutes, after a countdown.")
         } else if model.lockPolicy.sleepInterval(at: now) != nil {
-            Button {} label: { Text("Post mode").frame(maxWidth: .infinity) }
+            Button("Post mode") {}
+                .buttonStyle(SecondaryButtonStyle())
                 .disabled(true)
                 .accessibilityHint("Not during sleep mode.")
         } else if let remaining = model.postModeRemaining(platform, at: now), remaining < 60,
                   model.screenTime(for: platform).postMode.enabled {
-            Button {} label: { Text("Post mode").frame(maxWidth: .infinity) }
+            Button("Post mode") {}
+                .buttonStyle(SecondaryButtonStyle())
                 .disabled(true)
                 .accessibilityHint("Today's post mode allowance is used up.")
         } else {
-            Button(action: showSettings) {
-                Text("Post mode").frame(maxWidth: .infinity)
-            }
-            .accessibilityHint("Post mode is off. Opens settings to turn it on.")
+            Button("Set up post mode") { navigate(.platformSettings(platform)) }
+                .buttonStyle(SecondaryButtonStyle(tint: Palette.secondary))
+                .accessibilityHint("Post mode is off. Opens settings to turn it on.")
         }
     }
 
     /// "Post mode today: 12 of 30 min", when post mode is on with a daily allowance.
     private func allowanceText(at now: Date) -> String? {
         let settings = model.screenTime(for: platform).postMode
-        guard BuildFeatures.screenTime, settings.enabled, settings.dailyAllowanceMinutes > 0,
+        guard settings.enabled, settings.dailyAllowanceMinutes > 0,
               model.lockedPlatforms.contains(platform), model.hasApp(platform) else { return nil }
         let used = min(Int(model.postModeUsedToday(platform, at: now) / 60), settings.dailyAllowanceMinutes)
         let usedUp = (model.postModeRemaining(platform, at: now) ?? 60) < 60
         return usedUp
             ? "Post mode used up for today (\(settings.dailyAllowanceMinutes) min)"
             : "Post mode today: \(used) of \(settings.dailyAllowanceMinutes) min"
-    }
-
-    /// Lock state (when this build has Screen Time), then the mode, or in normal mode how many filters are on.
-    private func summary(at now: Date) -> String {
-        let lockState: String? = if let status = model.lockStatus(for: platform, at: now) {
-            if case .temporary(.postMode) = status.reason {
-                nil // PostModeProgress says it
-            } else {
-                LockCopy.summary(status, now: now)
-            }
-        } else {
-            BuildFeatures.screenTime ? "App not locked" : nil
-        }
-        return [lockState, modeSummary].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private var modeSummary: String? {
-        guard let pack = model.rulePack(for: platform)?.pack else { return nil }
-        let settings = model.settings(for: platform)
-        if let title = pack.modes?[settings.mode]?.title { return title }
-        let available = pack.features.values.filter(\.isAvailable).count
-        let on = settings.effectiveFeatures(for: pack).values.filter { $0 }.count
-        return available > 0 ? "\(on) of \(available) filters on" : nil
     }
 }
 
@@ -163,30 +258,58 @@ private struct PostModeProgress: View {
     var body: some View {
         let total = max(session.end.timeIntervalSince(session.start), 1)
         let used = min(max(now.timeIntervalSince(session.start), 0), total)
-        VStack(alignment: .leading, spacing: 4) {
-            ProgressView(value: used, total: total)
-            Text("Post mode · \(Int(used / 60)) of \(Int((total / 60).rounded())) min used · locks \(LockCopy.moment(session.end, now: now))")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("Post mode", systemImage: "lock.open").font(AppFont.text(13, .semibold, relativeTo: .footnote))
+                Spacer()
+                Text("locks \(LockCopy.moment(session.end, now: now))").font(AppFont.caption)
+            }
+            .foregroundStyle(Palette.warning)
+            ProgressView(value: used, total: total).tint(.accentColor)
+            Text("\(Int(used / 60)) of \(Int((total / 60).rounded())) min used")
+                .font(AppFont.caption).foregroundStyle(Palette.secondary)
         }
+        .padding(12)
+        .background(Palette.warningBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Without notifications, the shield's "Open in Social Rewind" button does nothing visible.
-private struct NotificationsOffSection: View {
+/// Outlined capsules for the platforms that aren't available yet.
+private struct ComingLater: View {
     var body: some View {
-        Section {
+        let later = Platform.allCases.filter { !$0.isAvailable }.map(\.displayName)
+        if !later.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Coming later").font(AppFont.sectionLabel).foregroundStyle(Palette.secondary)
+                FlowLayout(spacing: 6) {
+                    ForEach(later.prefix(4), id: \.self) { OutlineCapsule(text: $0) }
+                    if later.count > 4 { OutlineCapsule(text: "+\(later.count - 4)") }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Coming later: \(later.formatted(.list(type: .and)))")
+            }
+        }
+    }
+}
+
+/// Without notifications, post mode can't warn before it ends, and on iOS versions where the shield
+/// can't open the app directly, its button has no way to reach Social Rewind.
+private struct NotificationsOffCard: View {
+    var body: some View {
+        Card(spacing: 10) {
             Label("Notifications are off", systemImage: "bell.slash")
-                .font(.headline)
-            Text("When you open a locked app, Social Rewind reaches you with a notification. Apple doesn't let the lock screen open apps directly. Without notifications, the lock screen's button can't bring you here.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(AppFont.bodySemibold)
+                .foregroundStyle(Palette.ink)
+            Text("Post mode can't warn you before it ends, and on some iOS versions the lock screen reaches Social Rewind through a notification.")
+                .font(AppFont.caption)
+                .foregroundStyle(Palette.secondary)
             Button("Turn on in Settings") {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                     UIApplication.shared.open(url)
                 }
             }
+            .buttonStyle(SecondaryButtonStyle())
         }
     }
 }

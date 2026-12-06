@@ -84,6 +84,7 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Stats: Week/Month, the chart's dashed average, today in blue, the tiles, lightest/heaviest. "Busiest time" appears once a day has posts recorded after this build.
 - [ ] Settings tab: PIN, Notifications (opens iOS Settings), rule updates. Each platform's rules version still shows in its settings.
 - [ ] Onboarding (delete and reinstall): dark screens, progress segments, white button; the app picker is readable on the dark card.
+- [ ] The new app icon ("Frame") on the Home Screen; the same mark on the onboarding welcome tile and as the lock screen's icon, whose button is now blue with white text.
 - [ ] VoiceOver reads the tab bar, the cards and the chart sensibly; large text doesn't clip the cards.
 - [ ] On every tab, the title clears the Dynamic Island and the last card scrolls clear of the tab bar.
 - [ ] Onboarding in light mode: the status bar (clock, battery) is white on the dark screen.

@@ -86,7 +86,12 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 24) {
-            IconTile(systemImage: "arrow.counterclockwise").padding(.top, 24)
+            // The app icon's mark on its blue tile.
+            BrandMarkView(color: Color(uiColor: BrandMark.mark))
+                .padding(8)
+                .frame(width: 72, height: 72)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.top, 24)
             Headline(text: "Social media, minus the bits built to keep you scrolling.", size: 38)
             Message(text: BuildFeatures.screenTime
                     ? "Social Rewind locks the apps on your phone and lets you back in through a filtered view."

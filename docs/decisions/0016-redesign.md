@@ -31,6 +31,10 @@
   - Today is shown but left out of the average, the streak and the lightest and heaviest days.
   - The change figure compares posts per day on finished days with the whole previous range, and only appears once every day of that range has history.
   - `ViewStats.Day` gains `hourly` counts (it still decodes stats saved before it existed), and stats are kept 60 days so a month can be compared with the one before.
+- **App icon and mark ("Frame", chosen 2026-12-06):**
+  - Crop marks around two rewind chevrons, in cream on the accent blue: you choose what's in the picture.
+  - `scripts/make-app-icon.swift` draws the icon, and `Shared/BrandMark.swift` draws the same shapes for the onboarding welcome tile and the lock screen's icon.
+  - The lock screen's button moved from the old teal to the accent blue.
 - **No behaviour changes otherwise.** Every control calls the same model setters, so the PIN rules (ADR 0005) hold.
 
 ## Consequences

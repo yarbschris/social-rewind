@@ -30,9 +30,12 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     }
 
     /// Fixed colours, not dynamic ones: inside the shield, .label and .systemBackground resolved to
-    /// the same colour, so the primary button's text was invisible. These are the app icon's teal and cream.
-    private static let buttonColor = UIColor(red: 0x2A / 255, green: 0x6B / 255, blue: 0x78 / 255, alpha: 1)
-    private static let buttonTextColor = UIColor(red: 0xF4 / 255, green: 0xEB / 255, blue: 0xDD / 255, alpha: 1)
+    /// the same colour, so the primary button's text was invisible. The app icon's blue and cream.
+    private static let buttonColor = BrandMark.ground
+    private static let buttonTextColor = UIColor.white
+
+    /// The app icon's mark on its blue tile.
+    private static let icon = BrandMark.tileImage(side: 64)
 
     private func make(appName: String?, platform: Platform? = nil) -> ShieldConfiguration {
         let name = appName ?? "This app"
@@ -51,7 +54,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         return ShieldConfiguration(
             backgroundBlurStyle: .systemThickMaterial,
             backgroundColor: .systemBackground,
-            icon: UIImage(systemName: "backward.end.circle"),
+            icon: Self.icon,
             title: ShieldConfiguration.Label(text: "Locked by Social Rewind", color: .label),
             subtitle: ShieldConfiguration.Label(
                 text: subtitle,

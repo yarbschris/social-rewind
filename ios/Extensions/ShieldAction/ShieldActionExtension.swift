@@ -5,6 +5,10 @@ import UserNotifications
 
 /// Handles the buttons on the shield screen.
 ///
+/// The secondary button starts post mode when it's on (the shield then labels it "Use Instagram for
+/// 15 min"): it opens Social Rewind with a `.postMode` handoff, and the app runs the countdown before
+/// unlocking. Otherwise it closes the shield.
+///
 /// The primary button opens Social Rewind on that platform. Where iOS supports it, it answers with
 /// `openParentalControlsApp`, which opens this app directly (confirmed on device, ADR 0009); a
 /// `ShieldHandoff` in the App Group tells the app which platform. On iOS versions without that
@@ -12,11 +16,6 @@ import UserNotifications
 /// UNVERIFIED (roadmap spike 0.4): which iOS versions lack the response; that extension-posted
 /// notifications are delivered reliably; and that this extension lives long enough for `add` to finish.
 final class ShieldActionExtension: ShieldActionDelegate {
-    /// `ShieldActionResponse.openParentalControlsApp`, documented by Apple but not in the iOS 26.2
-    /// SDK's Swift interface, so it can't be named here. nil on iOS versions that don't know it.
-    /// Swap in the named case once the project builds with an SDK that has it.
-    static var openApp: ShieldActionResponse? { ShieldActionResponse(rawValue: 3) }
-
     override func handle(action: ShieldAction,
                          for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
@@ -24,7 +23,7 @@ final class ShieldActionExtension: ShieldActionDelegate {
         case .primaryButtonPressed:
             // nil if the token isn't in any saved selection; still open the app.
             let platform = SharedStore().platform(for: application)
-            if let open = Self.openApp {
+            if let open = ShieldState.openAppResponse {
                 SharedStore().shieldHandoff = ShieldHandoff(platform: platform)
                 completionHandler(open)
                 return
@@ -36,7 +35,14 @@ final class ShieldActionExtension: ShieldActionDelegate {
                 done(.close)
             }
         case .secondaryButtonPressed:
-            completionHandler(.close)
+            let store = SharedStore()
+            if let platform = store.platform(for: application), let open = ShieldState.openAppResponse,
+               ShieldState.policy(from: store).canStartPostMode(for: platform, at: .now) {
+                store.shieldHandoff = ShieldHandoff(platform: platform, intent: .postMode)
+                completionHandler(open)
+            } else {
+                completionHandler(.close)
+            }
         @unknown default:
             completionHandler(.close)
         }

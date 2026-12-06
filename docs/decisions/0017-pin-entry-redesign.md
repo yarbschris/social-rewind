@@ -13,7 +13,7 @@ After the redesign (ADR 0016), the PIN screens were the last ones still in the i
 - a fifth wrong try buzzed the same as the first;
 - tries made while paused still shook and buzzed.
 
-The canvas the screens were designed on is linked from the PR.
+The screens were designed on a canvas the maintainer kept out of the repo, as with ADR 0016's handoff.
 
 ## Decision
 - **Entry (`PasscodeEntry`):**
@@ -46,4 +46,4 @@ The canvas the screens were designed on is linked from the PR.
 ## Consequences
 - No change to RewindCore or to what's stored.
 - The entry redraws once a second (a `TimelineView`), so the pause can count down and end without a tap.
-- Debug builds can open the screens directly with `-SRScreen pin` and `-SRScreen pinPrompt`.
+- Debug builds can open the screens directly: `-SRScreen` with `pin`, `pinOn` (with a reset requested), `pinPrompt`, `pinPaused` or `pinSetup`. The seeded ones set a PIN of 123456 in the Simulator's store.

@@ -66,10 +66,13 @@ struct PasscodeEntry<Accessory: View, Footer: View>: View {
             }
         }
         .background(Palette.background.ignoresSafeArea())
+        // The keypad has a fixed height, so accessibility sizes would push the text into it.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear { haptics.prepare() }
         .onChange(of: length) { _, _ in
+            // Turning the PIN off clears its length while the sheet closes: keep the blue boxes.
+            guard !accepted else { return }
             code = ""
-            accepted = false
         }
     }
 

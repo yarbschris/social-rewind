@@ -173,7 +173,7 @@ private struct GuardList: View {
 }
 
 /// Choose a new PIN, then enter it again.
-private struct PinSetupView: View {
+struct PinSetupView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let isChange: Bool

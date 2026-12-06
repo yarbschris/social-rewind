@@ -7,36 +7,27 @@ struct SleepModeView: View {
 
     var body: some View {
         let sleep = model.sleep
-        Form {
-            // What it does comes first, before any switch.
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("Lock everything at night", systemImage: "moon.zzz.fill")
-                        .font(.headline)
-                    Text("While sleep mode is on, from its start time until its end time:")
-                        .font(.subheadline)
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(effects, id: \.self) { effect in
-                            Label(effect, systemImage: "checkmark")
-                                .font(.subheadline)
-                        }
-                    }
-                    .foregroundStyle(.secondary)
-                    Text("Everything opens again when it ends.")
-                        .font(.subheadline)
-                }
-                .padding(.vertical, 4)
-            }
+        VStack(alignment: .leading, spacing: 18) {
+            ScreenTitle(title: "Sleep", subtitle: "Lock everything at night.")
 
-            Section {
-                Toggle("Sleep mode", isOn: Binding(
-                    get: { model.sleep.enabled },
-                    set: { on in
-                        var new = model.sleep
-                        new.enabled = on
-                        model.setSleep(new)
-                    }))
-                NavigationLink {
+            // What it does comes first, before any switch.
+            explanation
+
+            SectionCard(footer: "Turning it on, or making it longer, is free. Turning it off, or shortening it, needs your settings PIN.") {
+                // Refreshes so "On now, until …" appears and goes on time.
+                TimelineView(.everyMinute) { _ in
+                    ToggleRow(title: "Sleep mode", subtitle: statusLine, isOn: Binding(
+                        get: { model.sleep.enabled },
+                        set: { on in
+                            var new = model.sleep
+                            new.enabled = on
+                            model.setSleep(new)
+                        }))
+                }
+                RowDivider()
+                NavigationRow(title: "Schedule",
+                              subtitle: LockCopy.weekdays(sleep.window.weekdays),
+                              value: LockCopy.range(sleep.window)) {
                     WeeklyWindowForm(
                         title: "Sleep schedule",
                         window: sleep.window,
@@ -52,38 +43,56 @@ struct SleepModeView: View {
                             new.window = draft
                             model.setSleep(new)
                         })
-                } label: {
-                    LabeledContent("Schedule") {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(LockCopy.range(sleep.window))
-                            Text(LockCopy.weekdays(sleep.window.weekdays)).font(.caption)
-                        }
-                    }
                 }
-            } header: {
-                // The real time, not the tick's (see PlatformCard).
-                TimelineView(.everyMinute) { _ in
-                    if let night = model.sleep.interval(containing: .now, calendar: .current) {
-                        Text("On now, until \(LockCopy.moment(night.end))")
-                    }
-                }
-            } footer: {
-                Text("Turning it on, or making it longer, is free. Turning it off, or shortening it, needs your settings PIN.")
             }
+
             if let problem = model.scheduleProblem {
-                Section {
-                    Text(problem).font(.footnote).foregroundStyle(.red)
-                }
+                Text(problem).font(AppFont.caption).foregroundStyle(.red)
             }
         }
-        .navigationTitle("Sleep mode")
+        .screenScroll(spacing: 18)
+    }
+
+    /// Dark card: what sleep mode locks, in this build.
+    private var explanation: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: "moon.zzz.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                .accessibilityHidden(true)
+            Text("From its start time until its end time:")
+                .font(AppFont.text(15, .medium))
+                .foregroundStyle(Palette.Hero.text)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(effects, id: \.self) { effect in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.Hero.good)
+                        Text(effect).font(AppFont.body).foregroundStyle(Palette.Hero.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Text("Everything opens again when it ends.")
+                .font(AppFont.caption).foregroundStyle(Palette.Hero.tertiary)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.Hero.background, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "On now, until 07:00" while it's running.
+    private var statusLine: String? {
+        guard let night = model.sleep.interval(containing: .now, calendar: .current) else { return nil }
+        return "On now, until \(LockCopy.moment(night.end))"
     }
 
     private var platforms: String {
         Platform.allCases.filter(\.isAvailable).map(\.displayName).formatted(.list(type: .and))
     }
 
-    /// What sleep mode locks, in this build.
     private var effects: [String] {
         var list: [String] = []
         if BuildFeatures.screenTime {

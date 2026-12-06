@@ -58,6 +58,8 @@ struct PlatformSettingsView: View {
                 ReminderControls()
             }
 
+            DailyLimitSection(platform: platform)
+
             if ShortcutPlatform(rawValue: platform.rawValue) != nil {
                 HomeScreenShortcutSection(platform: platform)
             }
@@ -167,6 +169,36 @@ private struct HomeScreenShortcutSection: View {
         } footer: {
             Text("Put \(platform.displayName) on your Home Screen so it opens here. You can also say “Open \(platform.displayName) in Social Rewind” to Siri, or use it with the Action button.")
         }
+    }
+}
+
+/// Minutes a day in this platform's filtered browser. Raising or removing it asks for the PIN.
+private struct DailyLimitSection: View {
+    @Environment(AppModel.self) private var model
+    let platform: Platform
+
+    var body: some View {
+        Section {
+            Picker("Daily limit", selection: Binding(
+                get: { model.screenTime(for: platform).dailyLimitMinutes },
+                set: { model.setDailyLimit($0, for: platform) }
+            )) {
+                ForEach(PlatformScreenTime.dailyLimits, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Off" : Self.duration(minutes)).tag(minutes)
+                }
+            }
+            LabeledContent("Used today", value: Self.duration(Int(model.usedToday(platform) / 60)))
+        } header: {
+            Text("Time limit")
+        } footer: {
+            Text("Time in \(platform.displayName) here in Social Rewind. When it's used up, \(platform.displayName) closes until midnight.\(BuildFeatures.screenTime ? " Post mode doesn't count." : "")")
+        }
+    }
+
+    static func duration(_ minutes: Int) -> String {
+        minutes < 60 || minutes % 60 != 0
+            ? (minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min")
+            : "\(minutes / 60) h"
     }
 }
 

@@ -26,6 +26,11 @@ public enum Loosening {
         return lessOften(old.everyPosts, new.everyPosts) || lessOften(old.everyMinutes, new.everyMinutes)
     }
 
+    /// Removing the daily limit, or raising it. Adding or lowering one doesn't.
+    public static func dailyLimit(from old: Int, to new: Int) -> Bool {
+        old > 0 && (new <= 0 || new > old)
+    }
+
     /// Turning post mode on, or giving it a longer time limit. Turning it off or shortening it doesn't.
     public static func postMode(from old: PostModeSettings, to new: PostModeSettings) -> Bool {
         guard new.enabled else { return false }

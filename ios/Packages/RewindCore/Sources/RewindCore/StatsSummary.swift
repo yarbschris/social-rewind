@@ -25,8 +25,11 @@ public struct StatsSummary: Equatable, Sendable {
     public var average: Double?
     /// Every day in the range, today included.
     public var total: Int
-    /// The same total for the range before, when it has any history.
+    /// The same total for the range before, only when every day of it has history (a half-empty
+    /// previous week would make any change look huge).
     public var previousTotal: Int?
+    /// Mean of the finished days with history in this range, for comparing like with like.
+    var finishedAverage: Double?
     /// Finished days with history that came in under the average, out of `daysCounted`.
     public var daysUnderAverage: Int
     public var daysCounted: Int
@@ -53,11 +56,12 @@ public struct StatsSummary: Equatable, Sendable {
         total = days.reduce(0) { $0 + $1.count }
 
         let previous = (n..<(2 * n)).map(day)
-        previousTotal = previous.contains(where: \.hasHistory) ? previous.reduce(0) { $0 + $1.count } : nil
+        previousTotal = previous.allSatisfy(\.hasHistory) ? previous.reduce(0) { $0 + $1.count } : nil
 
         let finished = days.dropLast().filter(\.hasHistory)
         daysCounted = finished.count
         average = finished.isEmpty ? nil : Double(finished.reduce(0) { $0 + $1.count }) / Double(finished.count)
+        finishedAverage = average
         if let average {
             daysUnderAverage = finished.filter { Double($0.count) < average }.count
             streak = finished.reversed().prefix { Double($0.count) < average }.count
@@ -84,10 +88,13 @@ public struct StatsSummary: Equatable, Sendable {
         }
     }
 
-    /// Percent change of `total` against `previousTotal`, rounded. nil without a previous total.
+    /// Percent change in posts per day: this range's finished days against the whole previous range.
+    /// Today is left out, since a half-finished day would read as a drop. nil without a full
+    /// previous range or a finished day in this one.
     public var changePercent: Int? {
-        guard let previousTotal, previousTotal > 0 else { return nil }
-        return Int((Double(total - previousTotal) / Double(previousTotal) * 100).rounded())
+        guard let previousTotal, previousTotal > 0, let current = finishedAverage else { return nil }
+        let before = Double(previousTotal) / Double(days.count)
+        return Int(((current - before) / before * 100).rounded())
     }
 
     /// Today against the average: negative is fewer. nil without an average.

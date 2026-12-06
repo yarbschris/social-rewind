@@ -85,11 +85,12 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] Settings tab: PIN, Notifications (opens iOS Settings), rule updates. Each platform's rules version still shows in its settings.
 - [ ] Onboarding (delete and reinstall): dark screens, progress segments, white button; the app picker is readable on the dark card.
 - [ ] VoiceOver reads the tab bar, the cards and the chart sensibly; large text doesn't clip the cards.
+- [ ] On every tab, the title clears the Dynamic Island and the last card scrolls clear of the tab bar.
+- [ ] Onboarding in light mode: the status bar (clock, battery) is white on the dark screen.
 
-**Home layout**
-- [ ] Each platform is one block with Open, Settings and Post mode. Settings holds the app lock (picker, lock, unlock times, post mode); there's no separate Locked apps screen.
-- [ ] Post mode while it's off opens the settings; during sleep it's greyed out; during a session it reads "Lock now", with a progress bar and "Post mode · 6 of 15 min used · locks …".
-- [ ] "Post mode used today" (settings) and Stats add up finished and running sessions, including one ended early.
+**Home card (since the redesign, ADR 0016)**
+- [ ] The Instagram card: filters button (top right) opens its settings; **Open Instagram**; under it the post mode button: "Post mode · 15 min" starts the countdown, **Lock now** during a session (with the progress box: "6 of 15 min used · locks 3:42"), greyed out during sleep or once the allowance is used up, and **Set up post mode** while it's off.
+- [ ] "Post mode used today" (settings), the allowance line on Home, and Stats add up finished and running sessions, including one ended early.
 
 **Websites in Safari (ADR 0015)**
 - [ ] With instagram.com picked under Websites, Safari shows the Social Rewind shield, and its primary button opens Instagram in Social Rewind.

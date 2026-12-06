@@ -62,8 +62,9 @@ struct OnboardingView: View {
         .padding(.bottom, 12)
         .foregroundStyle(Palette.Hero.text)
         .background(Palette.Hero.background.ignoresSafeArea())
-        // System pieces inside (the picked app's label, the Screen Time picker) match the dark screen.
-        .environment(\.colorScheme, .dark)
+        // Dark throughout, including the status bar and the Screen Time picker sheet, whatever the
+        // system appearance. Home follows the system again once onboarding ends.
+        .preferredColorScheme(.dark)
         .animation(.default, value: step)
     }
 

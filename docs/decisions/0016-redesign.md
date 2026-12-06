@@ -29,6 +29,7 @@
   - `StatsSummary` (RewindCore, tested) computes the average, the change from the previous range, days under average, the streak, the lightest and heaviest days, and the busiest two hours.
   - History starts on the first recorded day.
   - Today is shown but left out of the average, the streak and the lightest and heaviest days.
+  - The change figure compares posts per day on finished days with the whole previous range, and only appears once every day of that range has history.
   - `ViewStats.Day` gains `hourly` counts (it still decodes stats saved before it existed), and stats are kept 60 days so a month can be compared with the one before.
 - **No behaviour changes otherwise.** Every control calls the same model setters, so the PIN rules (ADR 0005) hold.
 

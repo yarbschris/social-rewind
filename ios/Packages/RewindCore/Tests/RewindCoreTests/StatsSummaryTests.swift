@@ -59,6 +59,19 @@ import Testing
         #expect(s.changePercent == -50)
     }
 
+    @Test func noChangeAgainstAPartlyEmptyPreviousWeek() {
+        // History starts 10 days ago: the previous week has only 3 days of it.
+        let s = StatsSummary(stats: stats(Array(repeating: 10, count: 10)), range: .week, now: now, calendar: cal)
+        #expect(s.previousTotal == nil)
+        #expect(s.changePercent == nil)
+    }
+
+    @Test func todaysUnfinishedDayDoesntReadAsADrop() {
+        // Same habit both weeks (20 a day), but only 2 posts so far today.
+        let s = StatsSummary(stats: stats([2] + Array(repeating: 20, count: 13)), range: .week, now: now, calendar: cal)
+        #expect(s.changePercent == 0)
+    }
+
     @Test func busiestTwoHours() {
         var s = stats([3, 3], hour: 21)
         s.record(platform: .instagram, key: "morning", at: cal.date(bySettingHour: 8, minute: 0, second: 0, of: now)!, calendar: cal)

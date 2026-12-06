@@ -33,8 +33,8 @@ public struct PlatformScreenTime: Codable, Sendable, Equatable {
     }
 }
 
-/// Sleep mode: a nightly window when every picked app *and* Social Rewind's filtered browser are
-/// locked. Unlock windows and post mode don't apply during it. One schedule for all platforms.
+/// Sleep mode as saved by builds before focus schedules. Only read to migrate it to a schedule named
+/// "Sleep" (`FocusSettings(migrating:)`).
 public struct SleepSettings: Codable, Sendable, Equatable {
     public var enabled: Bool
     public var window: WeeklyWindow

@@ -19,38 +19,37 @@ struct PostModeCountdownView: View {
         VStack(spacing: 28) {
             Spacer()
             Text("Opening the \(platform.displayName) app")
-                .font(.title2.weight(.semibold))
+                .font(AppFont.title(28))
+                .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
             ZStack {
-                Circle().stroke(Color(.tertiarySystemFill), lineWidth: 8)
+                Circle().stroke(Palette.barBelow, lineWidth: 8)
                 Circle()
                     .trim(from: 0, to: CGFloat(remaining) / CGFloat(PostModeSettings.countdownSeconds))
                     .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 1), value: remaining)
                 Text("\(remaining)")
-                    .font(.system(size: 56, weight: .semibold, design: .rounded).monospacedDigit())
+                    .font(AppFont.number(56).monospacedDigit())
+                    .foregroundStyle(Palette.ink)
                     .contentTransition(.numericText(countsDown: true))
             }
             .frame(width: 140, height: 140)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(remaining) seconds")
             Text("Post mode opens the real app for \(minutes) minutes, then locks it again.")
-                .foregroundStyle(.secondary)
+                .font(AppFont.body)
+                .foregroundStyle(Palette.secondary)
                 .multilineTextAlignment(.center)
             if let problem {
-                Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                Text(problem).font(AppFont.caption).foregroundStyle(.red).multilineTextAlignment(.center)
             }
             Spacer()
-            Button {
-                dismiss()
-            } label: {
-                Text(problem == nil ? "Cancel" : "Close").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            Button(problem == nil ? "Cancel" : "Close") { dismiss() }
+                .buttonStyle(SecondaryButtonStyle(tint: Palette.ink))
         }
         .padding(24)
+        .background(Palette.background.ignoresSafeArea())
         .task { await runCountdown() }
         .onChange(of: scenePhase) { _, phase in
             // Leaving Social Rewind cancels the countdown.

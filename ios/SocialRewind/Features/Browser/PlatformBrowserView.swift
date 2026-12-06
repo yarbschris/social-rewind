@@ -267,13 +267,22 @@ struct BrowserBlockedView: View {
     let close: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            Text(message)
-        } actions: {
-            Button("Close", action: close).buttonStyle(.borderedProminent)
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: systemImage)
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 72, height: 72)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .accessibilityHidden(true)
+            Text(title).font(AppFont.title(28)).foregroundStyle(Palette.ink).multilineTextAlignment(.center)
+            Text(message).font(AppFont.body).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+            Spacer()
+            Button("Close", action: close).buttonStyle(PrimaryButtonStyle())
         }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background.ignoresSafeArea())
     }
 }
 
@@ -315,22 +324,25 @@ struct ReminderSheet: View {
     var body: some View {
         VStack(spacing: 20) {
             Text(headline)
-                .font(.title2.weight(.semibold))
+                .font(AppFont.title(24))
+                .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
             Text("Is this still how you want to spend your time?")
-                .foregroundStyle(.secondary)
+                .font(AppFont.body)
+                .foregroundStyle(Palette.secondary)
             VStack(spacing: 10) {
-                Button {
+                Button("Close \(platform.displayName)") {
                     dismissSheet()
                     closePlatform()
-                } label: {
-                    Text("Close \(platform.displayName)").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryButtonStyle())
                 Button("Keep going") { dismissSheet() }
+                    .buttonStyle(SecondaryButtonStyle(tint: Palette.ink))
             }
         }
         .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background.ignoresSafeArea())
     }
 
     private var headline: String {

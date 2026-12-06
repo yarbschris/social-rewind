@@ -38,7 +38,9 @@ struct UnlockWindowsView: View {
                 }
             }
         }
+        .themedForm()
         .navigationTitle("Unlock times")
+        .toolbarBackground(Palette.background, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink {

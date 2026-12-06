@@ -65,7 +65,8 @@ entitlements() { codesign -d --entitlements - --xml "$1" 2>/dev/null; }
 # Check the artifact, not the config.
 APP_ENTITLEMENTS="$(entitlements "$APP")"
 grep -q "application-groups" <<<"$APP_ENTITLEMENTS" || fail "The archived app lost its App Group entitlement."
-for file in Generated/social-rewind-page.js Generated/social-rewind-isolated.js PrivacyInfo.xcprivacy Assets.car; do
+for file in Generated/social-rewind-page.js Generated/social-rewind-isolated.js PrivacyInfo.xcprivacy Assets.car \
+            SpaceGrotesk-SemiBold.ttf SpaceGrotesk-Bold.ttf Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf; do
   [[ -e "$APP/$file" ]] || fail "The archived app is missing $file."
 done
 

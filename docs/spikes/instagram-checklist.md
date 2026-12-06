@@ -76,10 +76,15 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] A session at 23:55 crosses midnight and still re-locks.
 - [ ] **Daily allowance:** off by default. Setting one is free; raising or removing it asks for the PIN. With 30 min and 20 used, a 15-minute session runs 10 minutes (the countdown, the lock screen's button and Home all say 10). Once it's used up, the lock screen's button reads "Close", and Home's Post mode is greyed out with "Post mode used up for today". It resets at midnight.
 
-**Tabs**
-- [ ] Home | Stats | Sleep | Settings in the tab bar. Tapping works, and a clear left/right swipe on a tab's main screen moves to the next or previous tab. Vertical scrolling doesn't switch tabs.
-- [ ] Inside Instagram settings (a pushed screen), swiping from the left edge goes back and doesn't switch tabs.
-- [ ] The shield's "Open in Social Rewind" and post mode open over whichever tab is showing.
+**Redesign (ADR 0016)**
+- [ ] Space Grotesk titles and big numbers, Inter everywhere else (not the system font). Looks right in light and dark mode.
+- [ ] Tabs: Home | Stats | Sleep | Settings in the custom bar; tap or swipe; the short indicator slides with the page and stays inside the bar both ways.
+- [ ] Instagram settings (the filters button on Home) covers the tabs; swiping back from the left edge returns to Home without paging.
+- [ ] Home: today's count, "fewer/more than usual", and the sparkline match Stats. The Instagram card's pill matches the lock state (locked, opens at…, open until…, sleep).
+- [ ] Stats: Week/Month, the chart's dashed average, today in blue, the tiles, lightest/heaviest. "Busiest time" appears once a day has posts recorded after this build.
+- [ ] Settings tab: PIN, Notifications (opens iOS Settings), rule updates. Each platform's rules version still shows in its settings.
+- [ ] Onboarding (delete and reinstall): dark screens, progress segments, white button; the app picker is readable on the dark card.
+- [ ] VoiceOver reads the tab bar, the cards and the chart sensibly; large text doesn't clip the cards.
 
 **Home layout**
 - [ ] Each platform is one block with Open, Settings and Post mode. Settings holds the app lock (picker, lock, unlock times, post mode); there's no separate Locked apps screen.

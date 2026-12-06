@@ -44,8 +44,6 @@ struct StatsView: View {
 
             WhenYouScroll(map: WeekdayHeatmap(stats: model.stats))
 
-            KeptOut(range: range)
-
             if BuildFeatures.screenTime {
                 PostModeCard(range: range)
             }
@@ -397,86 +395,6 @@ private struct WhenYouScroll: View {
     /// "Sundays, 9–11 PM".
     static func describe(_ cell: WeekdayHeatmap.Cell) -> String {
         "\(Calendar.current.weekdaySymbols[cell.weekday - 1])s, \(StatsView.hours(from: cell.startHour))"
-    }
-}
-
-/// "Kept out": blocked visits per category, one tile each for blocks that are on (or that
-/// counted something in the range).
-private struct KeptOut: View {
-    @Environment(AppModel.self) private var model
-    let range: StatsSummary.Range
-
-    var body: some View {
-        let counts = model.blockStats.counts(days: range.rawValue)
-        let platforms = Platform.allCases.filter(\.isAvailable)
-        let shown = BlockCategory.allCases.filter { category in
-            (counts[category] ?? 0) > 0 || platforms.contains { model.isFeatureOn(category.featureId, for: $0) }
-        }
-        let total = shown.reduce(0) { $0 + (counts[$1] ?? 0) }
-        if !shown.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(range == .week ? "Kept out this week" : "Kept out, last 30 days").font(AppFont.sectionLabel)
-                    Spacer()
-                    Text("\(total) \(total == 1 ? "time" : "times")").font(AppFont.caption)
-                }
-                .foregroundStyle(Palette.secondary)
-                .padding(.horizontal, 4)
-                .accessibilityElement(children: .combine)
-
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    ForEach(shown, id: \.self) { category in
-                        KeptOutTile(category: category, count: counts[category] ?? 0)
-                    }
-                }
-
-                Text("Each time a link or page you've blocked didn't open. Only blocks you have on show here.")
-                    .font(AppFont.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
-                    .padding(.horizontal, 4)
-            }
-        }
-    }
-}
-
-private struct KeptOutTile: View {
-    let category: BlockCategory
-    let count: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: Self.symbol(category))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 32, height: 32)
-                .background(Palette.iconTile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityHidden(true)
-            Text("\(count)").font(AppFont.number(28)).foregroundStyle(Palette.ink)
-            Text(Self.label(category)).font(AppFont.caption).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.groupRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    static func symbol(_ category: BlockCategory) -> String {
-        switch category {
-        case .reels: "play.rectangle"
-        case .searchPosts: "magnifyingglass"
-        case .stories: "circle.dashed"
-        case .comments: "bubble.left"
-        case .suggestedAccounts: "person.badge.plus"
-        }
-    }
-
-    static func label(_ category: BlockCategory) -> String {
-        switch category {
-        case .reels: "Reels"
-        case .searchPosts: "Search posts"
-        case .stories: "Stories"
-        case .comments: "Comments"
-        case .suggestedAccounts: "Suggested accounts"
-        }
     }
 }
 

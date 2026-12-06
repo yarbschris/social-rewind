@@ -79,52 +79,6 @@ import Testing
         #expect(map.busiest == nil && map.daysOfHistory == 0)
     }
 
-    // MARK: Kept out
-
-    @Test func categoriesComeFromFeatureRoutesOnly() {
-        #expect(BlockCategory(reason: "blockReels.route0") == .reels)
-        #expect(BlockCategory(reason: "blockExplore.route0") == .searchPosts)
-        #expect(BlockCategory(reason: "hideComments.route0:unsafe-target") == .comments)
-        #expect(BlockCategory(reason: "mode:dmsOnly.route0") == nil)
-        #expect(BlockCategory(reason: "dmsOnly") == nil)
-        #expect(BlockCategory(reason: "blockReels") == nil)
-        #expect(BlockCategory(reason: "blockReelsX.route0") == nil)
-        #expect(BlockCategory(reason: "") == nil)
-    }
-
-    @Test func blockCountsOverARange() {
-        var blocks = BlockStats()
-        blocks.record(.reels, at: day(0), calendar: cal)
-        blocks.record(.reels, at: day(6), calendar: cal)
-        blocks.record(.stories, at: day(7), calendar: cal) // outside a week
-        let week = blocks.counts(days: 7, now: now, calendar: cal)
-        #expect(week[.reels] == 2)
-        #expect(week[.stories] == 0)
-        #expect(blocks.counts(days: 30, now: now, calendar: cal)[.stories] == 1)
-        blocks.prune(keepingDays: 6, now: now, calendar: cal)
-        #expect(blocks.counts(days: 30, now: now, calendar: cal)[.reels] == 2)
-        #expect(blocks.counts(days: 30, now: now, calendar: cal)[.stories] == 0)
-    }
-
-    @Test func blockStatsDecodeUnknownCategories() throws {
-        let json = #"{"days":{"2026-12-02":{"reels":2,"somethingNew":5}}}"#
-        let blocks = try JSONDecoder().decode(BlockStats.self, from: Data(json.utf8))
-        #expect(blocks.counts(days: 1, now: now, calendar: cal)[.reels] == 2)
-    }
-
-    @Test func dedupeRepeatsOfTheSamePath() {
-        var d = BlockDeduper(window: 3)
-        let t = now
-        let results = [
-            d.isNew(path: "/reels/", at: t),
-            d.isNew(path: "/reels/", at: t.addingTimeInterval(1)),
-            d.isNew(path: "/stories/x/", at: t.addingTimeInterval(1.5)),
-            d.isNew(path: "/reels/", at: t.addingTimeInterval(2)),
-            d.isNew(path: "/reels/", at: t.addingTimeInterval(5)),
-        ]
-        #expect(results == [true, false, true, true, true])
-    }
-
     // MARK: Post mode
 
     @Test func postModeHistory() {

@@ -90,7 +90,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         let until = LockCopy.moment(session.end)
         // A platform's website (instagram.com in Safari): one layout, on a break or not. Seen on
         // device: Safari kept the pre-break lock screen through a break, even in a new tab and
-        // after ShieldState's redraw, while the app's own lock screen did update. So nothing here
+        // after ShieldState's redraw (until Safari was quit), while the app's own lock screen did update. So nothing here
         // may depend on the break. "Open in Social Rewind" asks for the PIN and takes a break, or
         // on a break opens the filtered view (`LockPolicy.shieldResponse`).
         if isWebsite, let platform {

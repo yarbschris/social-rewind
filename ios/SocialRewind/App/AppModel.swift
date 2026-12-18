@@ -389,7 +389,8 @@ final class AppModel {
         guard let handoff = store.shieldHandoff else { return }
         store.shieldHandoff = nil
         guard handoff.isFresh() else { return }
-        if handoff.intent == .focusBreak { return requestFocusBreak() }
+        // From a platform's lock screen (the app or its website): open it in Social Rewind once the break starts.
+        if handoff.intent == .focusBreak { return requestFocusBreak(reopening: handoff.platform.flatMap { $0.isAvailable ? $0 : nil }) }
         guard let platform = handoff.platform else { return }
         switch handoff.intent {
         case .openBrowser: handle(url: DeepLink.open(platform).url)

@@ -53,6 +53,19 @@ enum ShieldState {
             websites.formUnion(selection?.webDomainTokens ?? [])
         }
         let managed = ManagedSettingsStore(named: storeName)
+        // iOS keeps showing a lock screen drawn earlier until the shield itself changes, and a
+        // break doesn't change which platforms are shielded: instagram.com in Safari still offered
+        // "Take a break" during one. So when a break starts or ends, take the shield off and put it
+        // straight back so iOS asks ShieldConfigurationExtension again. Only then: the moment
+        // without a shield is tiny, but it shouldn't happen on every apply.
+        // UNVERIFIED on device that this redraws it (checklist); the buttons act correctly either
+        // way (`LockPolicy.shieldResponse`).
+        let onBreak = policy.activeBreak(at: now) != nil
+        if store.shieldDrawnOnBreak != onBreak {
+            managed.shield.applications = nil
+            managed.shield.webDomains = nil
+            store.shieldDrawnOnBreak = onBreak
+        }
         managed.shield.applications = apps.isEmpty ? nil : apps
         managed.shield.webDomains = websites.isEmpty ? nil : websites
         applyFocus(policy: policy, store: store, at: now)

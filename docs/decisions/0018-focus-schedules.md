@@ -28,6 +28,8 @@ Sleep mode was one nightly window. The maintainer wanted any number of schedules
   - During a session it says "Locked by Work", with **Close** and **Take a break**. The break opens Social Rewind through a `.focusBreak` handoff, where the PIN is asked for.
   - On a break, a platform's shield offers its filtered view again.
   - The buttons are decided from the policy when tapped, not from the label, which can be out of date. Apps shielded through a category are handled too.
+  - **Close is the primary button in every focus layout**, on a break too ("Open in Social Rewind" is then the secondary one). iOS kept showing the pre-break lock screen on instagram.com during a break, so the buttons act by position (`LockPolicy.shieldResponse`, tested): a stale "Take a break" on a break opens the filtered view, and a stale "Open in Social Rewind" after one asks for a new break. `ShieldState.apply` also takes the platforms' shield off and back on when a break starts or ends, to make iOS redraw it (unverified on device).
+  - Instagram's app and website stay locked on a break, Safari included: Safari would be Instagram with no filters.
 - **Naming.** Focus schedules, on a Focus tab, to stay distinct from the iPhone's own Focus modes.
 
 ## Not now

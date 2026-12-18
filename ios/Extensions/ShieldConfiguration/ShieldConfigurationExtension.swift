@@ -89,6 +89,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
                        onBreak: FocusBreak?, owners: [FocusSchedule]) -> ShieldConfiguration {
         let until = LockCopy.moment(session.end)
         // On a break only the platforms' own apps are still shielded: their filtered view is open.
+        // Close stays the primary button in every focus layout, as in the one below: iOS can keep
+        // showing either layout after a break starts or ends, and the buttons act by position
+        // (`LockPolicy.shieldResponse`).
         if let onBreak, let platform {
             return ShieldConfiguration(
                 backgroundBlurStyle: .systemThickMaterial,
@@ -98,9 +101,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
                 subtitle: ShieldConfiguration.Label(
                     text: "On a break until \(LockCopy.moment(onBreak.end)). Open \(platform.displayName) in Social Rewind; the app itself stays locked until \(until).",
                     color: .secondaryLabel),
-                primaryButtonLabel: ShieldConfiguration.Label(text: "Open in Social Rewind", color: Self.buttonTextColor),
+                primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: Self.buttonTextColor),
                 primaryButtonBackgroundColor: Self.buttonColor,
-                secondaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: .label))
+                secondaryButtonLabel: ShieldConfiguration.Label(text: "Open in Social Rewind", color: .label))
         }
         // Breaks need the settings PIN; without one, only Close.
         let canBreak = SharedStore().settingsPin != nil && onBreak == nil

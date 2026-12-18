@@ -32,25 +32,22 @@ final class ShieldActionExtension: ShieldActionDelegate {
     }
 
     /// `platform` is nil when the token isn't in any saved selection: the primary button still opens the app.
+    /// What each button does comes from `LockPolicy.shieldResponse`, decided now rather than from
+    /// the label, which iOS may have drawn before a break started or ended.
     private func handle(_ action: ShieldAction, platform: Platform?, store: SharedStore,
                         completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        let policy = ShieldState.policy(from: store)
-        let now = Date.now
-        // During a focus session the buttons are Close and Take a break, decided now rather than
-        // from the label, which may be out of date. On a break, a platform's shield still offers
-        // its filtered view (the normal buttons below), since that's open.
-        if policy.focusSession(at: now) != nil, !(platform != nil && policy.activeBreak(at: now) != nil) {
-            if action == .secondaryButtonPressed, store.settingsPin != nil, policy.canStartBreak(at: now),
-               let open = ShieldState.openAppResponse {
-                store.shieldHandoff = ShieldHandoff(platform: platform, intent: .focusBreak)
-                completionHandler(open)
-            } else {
-                completionHandler(.close)
-            }
-            return
-        }
+        let button: ShieldButton
         switch action {
-        case .primaryButtonPressed:
+        case .primaryButtonPressed: button = .primary
+        case .secondaryButtonPressed: button = .secondary
+        @unknown default: return completionHandler(.close)
+        }
+        let response = ShieldState.policy(from: store)
+            .shieldResponse(to: button, platform: platform, hasPin: store.settingsPin != nil, at: .now)
+        switch response {
+        case .close:
+            completionHandler(.close)
+        case .openFilteredView:
             if let open = ShieldState.openAppResponse {
                 store.shieldHandoff = ShieldHandoff(platform: platform)
                 completionHandler(open)
@@ -62,16 +59,10 @@ final class ShieldActionExtension: ShieldActionDelegate {
             UNUserNotificationCenter.current().add(Self.openRequest(for: platform)) { _ in
                 done(.close)
             }
-        case .secondaryButtonPressed:
-            if let platform, let open = ShieldState.openAppResponse,
-               ShieldState.policy(from: store).canStartPostMode(for: platform, at: .now) {
-                store.shieldHandoff = ShieldHandoff(platform: platform, intent: .postMode)
-                completionHandler(open)
-            } else {
-                completionHandler(.close)
-            }
-        @unknown default:
-            completionHandler(.close)
+        case .takeBreak, .postMode:
+            guard let open = ShieldState.openAppResponse else { return completionHandler(.close) }
+            store.shieldHandoff = ShieldHandoff(platform: platform, intent: response == .takeBreak ? .focusBreak : .postMode)
+            completionHandler(open)
         }
     }
 

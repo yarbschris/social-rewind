@@ -44,7 +44,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         let policy = ShieldState.policy()
         if let session = policy.focusSession(at: now) {
             return focus(session, appName: name, platform: platform, onBreak: policy.activeBreak(at: now),
-                         owners: owners(of: app, web: web, in: session))
+                         owners: owners(of: app, web: web, in: session), isWebsite: web != nil)
         }
         let note = platform.flatMap { LockCopy.shieldNote(policy.status(for: $0, at: now), now: now) }
         // The secondary button starts post mode where it can (ShieldActionExtension); otherwise it closes.
@@ -86,9 +86,34 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     }
 
     private func focus(_ session: FocusSettings.Session, appName: String, platform: Platform?,
-                       onBreak: FocusBreak?, owners: [FocusSchedule]) -> ShieldConfiguration {
+                       onBreak: FocusBreak?, owners: [FocusSchedule], isWebsite: Bool) -> ShieldConfiguration {
         let until = LockCopy.moment(session.end)
+        // A platform's website (instagram.com in Safari): one layout, on a break or not. Seen on
+        // device: Safari kept the pre-break lock screen through a break, even in a new tab and
+        // after ShieldState's redraw (until Safari was quit), while the app's own lock screen did update. So nothing here
+        // may depend on the break. "Open in Social Rewind" asks for the PIN and takes a break, or
+        // on a break opens the filtered view (`LockPolicy.shieldResponse`).
+        if isWebsite, let platform {
+            let hasPin = SharedStore().settingsPin != nil
+            let breakNote = hasPin
+                ? " During a break, \(platform.displayName) opens in Social Rewind. A break needs your PIN."
+                : ""
+            return ShieldConfiguration(
+                backgroundBlurStyle: .systemThickMaterial,
+                backgroundColor: .systemBackground,
+                icon: Self.icon,
+                title: ShieldConfiguration.Label(text: "Locked by \(session.name)", color: .label),
+                subtitle: ShieldConfiguration.Label(
+                    text: "\(LockCopy.focus(session.label, until: session.end)). The website stays locked until then.\(breakNote)",
+                    color: .secondaryLabel),
+                primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: Self.buttonTextColor),
+                primaryButtonBackgroundColor: Self.buttonColor,
+                secondaryButtonLabel: hasPin ? ShieldConfiguration.Label(text: "Open in Social Rewind", color: .label) : nil)
+        }
         // On a break only the platforms' own apps are still shielded: their filtered view is open.
+        // Close stays the primary button in every focus layout, as in the one below: iOS can keep
+        // showing either layout after a break starts or ends, and the buttons act by position
+        // (`LockPolicy.shieldResponse`).
         if let onBreak, let platform {
             return ShieldConfiguration(
                 backgroundBlurStyle: .systemThickMaterial,
@@ -98,9 +123,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
                 subtitle: ShieldConfiguration.Label(
                     text: "On a break until \(LockCopy.moment(onBreak.end)). Open \(platform.displayName) in Social Rewind; the app itself stays locked until \(until).",
                     color: .secondaryLabel),
-                primaryButtonLabel: ShieldConfiguration.Label(text: "Open in Social Rewind", color: Self.buttonTextColor),
+                primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: Self.buttonTextColor),
                 primaryButtonBackgroundColor: Self.buttonColor,
-                secondaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: .label))
+                secondaryButtonLabel: ShieldConfiguration.Label(text: "Open in Social Rewind", color: .label))
         }
         // Breaks need the settings PIN; without one, only Close.
         let canBreak = SharedStore().settingsPin != nil && onBreak == nil

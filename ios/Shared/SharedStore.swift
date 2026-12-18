@@ -32,6 +32,7 @@ final class SharedStore {
         static let sleep = "sleep"
         static let focus = "focus"
         static let focusBreak = "focusBreak"
+        static let shieldDrawnOnBreak = "shieldDrawnOnBreak"
         static func focusSelection(_ id: UUID) -> String { "focusSelection.\(id.uuidString)" }
         static let lastRuleRefresh = "lastRuleRefresh"
         static let settingsPin = "settingsPin"
@@ -161,6 +162,12 @@ final class SharedStore {
         set {
             if let newValue { save(newValue, Key.focusBreak) } else { defaults.removeObject(forKey: Key.focusBreak) }
         }
+    }
+
+    /// Whether the shield was last written during a break (`ShieldState.apply` redraws it when this changes).
+    var shieldDrawnOnBreak: Bool {
+        get { defaults.bool(forKey: Key.shieldDrawnOnBreak) }
+        set { defaults.set(newValue, forKey: Key.shieldDrawnOnBreak) }
     }
 
     /// Extra apps, categories and websites a focus schedule locks. Tokens are opaque.

@@ -126,7 +126,8 @@ Screen Time doesn't work in the Simulator, so all of these need the phone.
 - [ ] A break opens the filtered view and the extra apps; the Instagram app and post mode stay locked.
 - [ ] With Social Rewind closed, the extra apps lock again when the break ends, and the "1 minute left" and "Break over" notifications arrive.
 - [ ] "End break now" locks everything again at once.
-- [ ] **instagram.com in Safari during a break** (seen on device: it still offered "Take a break"). It stays blocked by design. When a break starts, the lock screen should switch to "On a break until …" with Close and "Open in Social Rewind", which opens the filtered view. If it doesn't switch, the redraw in `ShieldState.apply` (shield off and straight back on) doesn't work: note that. Either way, "Take a break" there should now open Instagram in Social Rewind instead of closing, and Close should close. After the break, "Open in Social Rewind" asks for the PIN for another break.
+- [x] **instagram.com in Safari during a break** (build 20261218.1942): the stale "Take a break" now opens Instagram in Social Rewind without the PIN. The Instagram app's lock screen switched to "On a break", but Safari's didn't, even in a new tab. So the website now has one focus layout that reads true either way.
+- [ ] instagram.com during Work shows "Work until 5:00 PM. The website stays locked until then. During a break, Instagram opens in Social Rewind…" with Close and "Open in Social Rewind". Not on a break, "Open in Social Rewind" asks for the PIN, then opens Instagram; on a break it opens Instagram straight away.
 - [ ] "Take a break" from Instagram's lock screen (app or website) opens Instagram in Social Rewind once the PIN is entered.
 - [ ] Turning off, shortening or deleting a schedule, or removing its apps, asks for the PIN; adding or lengthening doesn't.
 - [ ] The lock screen's text updates when a schedule starts (or note how stale it can be).
